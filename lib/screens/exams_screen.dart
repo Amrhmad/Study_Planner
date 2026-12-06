@@ -15,8 +15,7 @@ class ExamsScreen extends StatelessWidget {
   // دالة لإضافة اختبار جديد
   Future<void> _addExam(BuildContext context) async {
     // متحكم لتخزين اسم المادة التي يدخلها المستخدم
-    final subject = TextEditingController();
-
+   String subject = '';
     // متغير لتخزين تاريخ الاختبار، ويمكن أن يكون فارغًا
     DateTime? date;
 
@@ -50,7 +49,9 @@ class ExamsScreen extends StatelessWidget {
                 // حقل إدخال اسم المادة
                 TextFormField(
                   // ربط الحقل بالمتحكم لتخزين النص
-                  controller: subject,
+                  onChanged: (value) {
+                  subject = value;
+                  },
 
                   // تحديد النص الظاهر داخل الحقل
                   decoration: const InputDecoration(
@@ -155,7 +156,7 @@ class ExamsScreen extends StatelessWidget {
         // إنشاء كائن جديد يحتوي على بيانات الاختبار
         StudyExam(
           // حفظ اسم المادة بعد إزالة المسافات الزائدة
-          subject: subject.text.trim(),
+         subject: subject.trim(),
 
           // حفظ تاريخ الاختبار
           date: date!,
@@ -174,8 +175,7 @@ class ExamsScreen extends StatelessWidget {
       );
     }
 
-    // التخلص من متحكم اسم المادة بعد الانتهاء
-    subject.dispose();
+    
   }
 
   // بناء واجهة شاشة الاختبارات
