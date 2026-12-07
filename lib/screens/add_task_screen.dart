@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart'; // استيراد مكتبة Flutter لبناء واجهة المستخدم
 import '../app_state.dart'; // استيراد ملف إدارة بيانات التطبيق والمهام
 import '../widgets/primary_button.dart'; // استيراد الزر المخصص المستخدم في التطبيق
@@ -150,12 +149,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 ),
 
                 // التحقق من أن المستخدم أدخل اسمًا للمهمة
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty)
-                        // عرض رسالة إذا كان الحقل فارغًا
-                        ? 'Please enter a task name'
-                        // عدم عرض رسالة إذا كانت البيانات صحيحة
-                        : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    // عرض رسالة إذا كان الحقل فارغًا
+                    ? 'Please enter a task name'
+                    // عدم عرض رسالة إذا كانت البيانات صحيحة
+                    : null,
               ),
 
               // إضافة مسافة قبل اختيار المادة
@@ -170,7 +168,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               // قائمة منسدلة لاختيار المادة
               DropdownButtonFormField<String>(
                 // تحديد المادة المختارة حاليًا
-                value: _subject,
+                initialValue: _subject,
 
                 // السماح للقائمة باستخدام العرض المتاح
                 isExpanded: true,
@@ -224,7 +222,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               // قائمة منسدلة لاختيار أولوية المهمة
               DropdownButtonFormField<String>(
                 // تحديد الأولوية المختارة حاليًا
-                value: _priority,
+                initialValue: _priority,
 
                 // السماح للقائمة باستخدام العرض المتاح
                 isExpanded: true,
