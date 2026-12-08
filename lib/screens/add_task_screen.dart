@@ -152,7 +152,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
               // قائمة منسدلة لاختيار المادة
               DropdownButtonFormField<String>(
-                initialValue: _subject,
+            // تحديد المادة المختارة حالياً
+            initialValue: _subject,
+
+            // السماح للقائمة باستخدام العرض المفتوح
                 isExpanded: true,
                 items: const [
                   DropdownMenuItem(
@@ -188,7 +191,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
               // قائمة منسدلة لاختيار أولوية المهمة
               DropdownButtonFormField<String>(
-                initialValue: _priority,
+            // تحديد المادة المختارة حالياً
+            initialValue: _subject,
+
+            // السماح للقائمة باستخدام العرض المفتوح
                 isExpanded: true,
                 items: const [
                   DropdownMenuItem(

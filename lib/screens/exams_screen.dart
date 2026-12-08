@@ -39,7 +39,12 @@ class _ExamsScreenState extends State<ExamsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: subject,
+                  // ربط الحقل بالمتحكم لتخزين النص
+                  onChanged: (value) {
+                  subject = value;
+                  },
+
+                  // تحديد النص الظاهر داخل الحقل
                   decoration: const InputDecoration(
                     labelText: 'Subject',
                   ),
@@ -108,7 +113,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
       try {
         await data.addExam(
           StudyExam(
-            subject: subject.text.trim(),
+           subject: subject.trim(),
             date: date!,
           ),
         );
@@ -133,7 +138,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
       }
     }
 
-    subject.dispose();
+   
   }
 
   // حذف اختبار من قاعدة البيانات
