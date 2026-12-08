@@ -1,15 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'services/api_service.dart';
 
 // كلاس يمثل مهمة دراسية
 class StudyTask {
   StudyTask({
+    this.id,
     required this.title,
     required this.subject,
     required this.priority,
     this.dueDate,
     this.done = false,
   });
+
+  // رقم المهمة في قاعدة البيانات
+  final int? id;
 
   final String title;
   final String subject;
@@ -49,6 +54,23 @@ class StudyPlannerState extends ChangeNotifier {
 
   // اسم المستخدم
   String currentName = 'Student';
+
+  // حالة تحميل المهام
+  bool isLoadingTasks = false;
+
+  // رسالة الخطأ عند تحميل المهام
+  String? tasksError;
+
+  // تحويل التاريخ إلى صيغة YYYY-MM-DD
+  String? _formatDate(DateTime? date) {
+    if (date == null) return null;
+
+    final year = date.year.toString();
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+
+    return '$year-$month-$day';
+  }
 
   // استرجاع اسم المستخدم المحفوظ عند تشغيل التطبيق
   Future<void> loadSavedUser() async {
@@ -95,6 +117,44 @@ class StudyPlannerState extends ChangeNotifier {
       done: true,
     ),
   ];
+
+  // تحميل المهام من قاعدة البيانات
+  Future<void> loadTasks() async {
+    isLoadingTasks = true;
+    tasksError = null;
+    notifyListeners();
+
+    try {
+      final serverTasks = await ApiService.getTasks();
+
+      final loadedTasks = serverTasks.map((task) {
+        final rawDate = task['due_date'];
+        final rawDone = task['done'];
+
+        return StudyTask(
+          id: int.parse(task['id'].toString()),
+          title: task['title'].toString(),
+          subject: task['subject'].toString(),
+          priority: task['priority'].toString(),
+          dueDate:
+              rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
+          done: rawDone == true ||
+              rawDone.toString() == '1' ||
+              rawDone.toString().toLowerCase() == 'true',
+        );
+      }).toList();
+
+      // استبدال المهام القديمة بالمهام القادمة من السيرفر
+      tasks
+        ..clear()
+        ..addAll(loadedTasks);
+    } catch (error) {
+      tasksError = error.toString();
+    } finally {
+      isLoadingTasks = false;
+      notifyListeners();
+    }
+  }
 
   // قائمة الاختبارات
   final List<StudyExam> exams = [
@@ -176,14 +236,38 @@ class StudyPlannerState extends ChangeNotifier {
     return true;
   }
 
-  // إضافة مهمة
-  void addTask(StudyTask task) {
-    tasks.add(task);
-    notifyListeners();
+  // إضافة مهمة وحفظها في قاعدة البيانات
+  Future<void> addTask(StudyTask task) async {
+    await ApiService.addTask(
+      title: task.title,
+      subject: task.subject,
+      priority: task.priority,
+      dueDate: _formatDate(task.dueDate),
+    );
+
+    // تحميل القائمة مجدداً حتى نحصل على رقم المهمة من السيرفر
+    await loadTasks();
+
+    if (tasksError != null) {
+      throw Exception(tasksError);
+    }
   }
 
-  // تغيير حالة المهمة
-  void toggleTask(StudyTask task, bool done) {
+  // تغيير حالة المهمة وحفظ التغيير في قاعدة البيانات
+  Future<void> toggleTask(StudyTask task, bool done) async {
+    if (task.id == null) {
+      throw Exception('Task ID is missing. Please reload tasks.');
+    }
+
+    await ApiService.updateTask(
+      id: task.id!,
+      title: task.title,
+      subject: task.subject,
+      priority: task.priority,
+      done: done,
+      dueDate: _formatDate(task.dueDate),
+    );
+
     task.done = done;
     notifyListeners();
   }

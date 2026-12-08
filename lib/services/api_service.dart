@@ -4,10 +4,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Backend address for Flutter Web on Chrome.
   static const String baseUrl = 'http://localhost:3000/api';
 
-  // REGISTER
+  // ================= AUTH =================
+
   static Future<Map<String, dynamic>> register({
     required String name,
     required String email,
@@ -15,9 +15,7 @@ class ApiService {
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/register'),
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'name': name.trim(),
         'email': email.trim().toLowerCase(),
@@ -25,35 +23,30 @@ class ApiService {
       }),
     );
 
-    final data = _handleAuthResponse(response);
+    final data = _handleResponse(response);
     await _saveUserSession(data);
-
     return data;
   }
 
-  // LOGIN
   static Future<Map<String, dynamic>> login({
     required String email,
     required String password,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/login'),
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'email': email.trim().toLowerCase(),
         'password': password,
       }),
     );
 
-    final data = _handleAuthResponse(response);
+    final data = _handleResponse(response);
     await _saveUserSession(data);
-
     return data;
   }
 
-  // SAVE TOKEN AND USER DATA
+  // حفظ بيانات جلسة المستخدم
   static Future<void> _saveUserSession(
     Map<String, dynamic> data,
   ) async {
@@ -79,7 +72,8 @@ class ApiService {
     }
   }
 
-  // SAVE PROFILE DATA LOCALLY AFTER SERVER SUCCESS
+  // ================= PROFILE =================
+
   static Future<void> _saveProfileUser(
     Map<String, dynamic> user,
   ) async {
@@ -102,41 +96,26 @@ class ApiService {
     }
   }
 
-  // GET CURRENT USER PROFILE FROM BACKEND
+  // جلب بيانات المستخدم
   static Future<Map<String, dynamic>> getProfile() async {
-    final token = await getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Please login again.');
-    }
-
     final response = await http.get(
       Uri.parse('$baseUrl/auth/me'),
-      headers: {
-        'Authorization': 'Bearer $token',
-      },
+      headers: await _authHeaders(),
     );
 
     final data = _handleResponse(response);
     final user = Map<String, dynamic>.from(data['user']);
 
     await _saveProfileUser(user);
-
     return user;
   }
 
-  // UPDATE USER NAME AND/OR PROFILE IMAGE
+  // تحديث بيانات المستخدم
   static Future<Map<String, dynamic>> updateProfile({
     String? name,
     String? profileImage,
     bool removeProfileImage = false,
   }) async {
-    final token = await getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Please login again.');
-    }
-
     final Map<String, dynamic> body = {};
 
     if (name != null) {
@@ -155,10 +134,7 @@ class ApiService {
 
     final response = await http.patch(
       Uri.parse('$baseUrl/auth/profile'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
+      headers: await _authHeaders(),
       body: jsonEncode(body),
     );
 
@@ -166,18 +142,96 @@ class ApiService {
     final user = Map<String, dynamic>.from(data['user']);
 
     await _saveProfileUser(user);
-
     return user;
   }
 
-  // HANDLE AUTH RESPONSE
-  static Map<String, dynamic> _handleAuthResponse(
-    http.Response response,
-  ) {
-    return _handleResponse(response);
+  // ================= TASKS =================
+
+  // جلب جميع المهام من قاعدة البيانات
+  static Future<List<Map<String, dynamic>>> getTasks() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/tasks'),
+      headers: await _authHeaders(),
+    );
+
+    final data = _handleResponse(response);
+    final tasks = data['tasks'] as List;
+
+    return tasks.map((task) => Map<String, dynamic>.from(task)).toList();
   }
 
-  // HANDLE SERVER RESPONSE
+  // إضافة مهمة جديدة
+  static Future<void> addTask({
+    required String title,
+    required String subject,
+    String priority = 'Medium',
+    String? dueDate,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/tasks'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'title': title.trim(),
+        'subject': subject.trim(),
+        'priority': priority,
+        'due_date': dueDate,
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
+  // تحديث مهمة
+  static Future<void> updateTask({
+    required int id,
+    required String title,
+    required String subject,
+    required String priority,
+    String? dueDate,
+    required bool done,
+  }) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/tasks/$id'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'title': title.trim(),
+        'subject': subject.trim(),
+        'priority': priority,
+        'due_date': dueDate,
+        'done': done ? 1 : 0,
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
+  // حذف مهمة
+  static Future<void> deleteTask(int id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/tasks/$id'),
+      headers: await _authHeaders(),
+    );
+
+    _handleResponse(response);
+  }
+
+  // ================= HELPERS =================
+
+  // تجهيز Headers مع رمز تسجيل الدخول
+  static Future<Map<String, String>> _authHeaders() async {
+    final token = await getToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Please login again.');
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  // معالجة استجابة السيرفر
   static Map<String, dynamic> _handleResponse(
     http.Response response,
   ) {
@@ -198,31 +252,31 @@ class ApiService {
     );
   }
 
-  // GET SAVED TOKEN
+  // جلب رمز تسجيل الدخول
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
 
-  // GET SAVED USER NAME
+  // جلب اسم المستخدم
   static Future<String?> getUserName() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_name');
   }
 
-  // GET SAVED USER EMAIL
+  // جلب البريد الإلكتروني
   static Future<String?> getUserEmail() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_email');
   }
 
-  // CHECK IF USER IS LOGGED IN
+  // التحقق من تسجيل الدخول
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     return token != null && token.isNotEmpty;
   }
 
-  // LOGOUT
+  // تسجيل الخروج
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
 
