@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart'; // استيراد مكتبة Flutter لبناء الواجهات
-import '../main.dart'; // استيراد الملف الرئيسي للوصول إلى AppColors
-import '../app_state.dart'; // استيراد بيانات المهام وإدارة حالتها
-import '../widgets/app_bottom_nav.dart'; // استيراد شريط التنقل السفلي
+import 'package:flutter/material.dart';
 
-// إنشاء كلاس شاشة المهام
+import '../main.dart';
+import '../app_state.dart';
+import '../services/api_service.dart';
+import '../widgets/app_bottom_nav.dart';
+
+// شاشة إدارة المهام
 class TasksScreen extends StatefulWidget {
-  // اسم المسار المستخدم للوصول إلى شاشة المهام
   static const routeName = '/tasks';
 
-  // المُنشئ الخاص بالشاشة
   const TasksScreen({super.key});
 
   @override
@@ -16,17 +16,18 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  // الحصول على النسخة المشتركة من بيانات التطبيق
   final data = StudyPlannerState.instance;
 
-  // تحميل المهام من قاعدة البيانات عند فتح الشاشة
+  // معرفات المهام التي يجري حذفها
+  final Set<int> deletingTasks = {};
+
   @override
   void initState() {
     super.initState();
     data.loadTasks();
   }
 
-  // تغيير حالة المهمة وحفظ التغيير في قاعدة البيانات
+  // تغيير حالة المهمة وحفظها في قاعدة البيانات
   Future<void> _toggleTask(
     BuildContext context,
     StudyTask task,
@@ -46,7 +47,97 @@ class _TasksScreenState extends State<TasksScreen> {
     }
   }
 
-  // بناء واجهة الشاشة
+  // إظهار رسالة تأكيد قبل حذف المهمة
+  Future<bool> _confirmDelete(
+    BuildContext context,
+    String taskTitle,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Task'),
+        content: Text(
+          'Are you sure you want to delete "$taskTitle"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    return result ?? false;
+  }
+
+  // حذف المهمة من قاعدة البيانات
+  Future<void> _deleteTask(
+    BuildContext context,
+    StudyTask task,
+  ) async {
+    if (task.id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Task ID is missing. Please refresh tasks.'),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await _confirmDelete(context, task.title);
+
+    if (!confirmed || !context.mounted) return;
+
+    setState(() {
+      deletingTasks.add(task.id!);
+    });
+
+    try {
+      await ApiService.deleteTask(task.id!);
+
+      if (!context.mounted) return;
+
+      // تحديث القائمة بعد نجاح الحذف من قاعدة البيانات
+      await data.loadTasks();
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Task deleted successfully.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete task: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted && task.id != null) {
+        setState(() {
+          deletingTasks.remove(task.id!);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -55,17 +146,16 @@ class _TasksScreenState extends State<TasksScreen> {
         appBar: AppBar(
           title: const Text('My Tasks'),
         ),
-
         body: Builder(
           builder: (context) {
-            // عرض مؤشر التحميل أثناء جلب المهام
+            // حالة تحميل المهام
             if (data.isLoadingTasks && data.tasks.isEmpty) {
               return const Center(
                 child: CircularProgressIndicator(),
               );
             }
 
-            // عرض رسالة الخطأ إذا فشل تحميل المهام
+            // حالة فشل تحميل المهام
             if (data.tasksError != null && data.tasks.isEmpty) {
               return Center(
                 child: Padding(
@@ -95,11 +185,10 @@ class _TasksScreenState extends State<TasksScreen> {
               );
             }
 
-            // عرض المهام المحمّلة من السيرفر
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                // عرض عدد المهام المكتملة من إجمالي المهام
+                // عدد المهام المكتملة
                 Text(
                   '${data.completedTasks} of ${data.tasks.length} tasks completed',
                   style: const TextStyle(
@@ -109,7 +198,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
                 const SizedBox(height: 12),
 
-                // شريط يوضح نسبة إنجاز المهام
+                // نسبة الإنجاز
                 LinearProgressIndicator(
                   value: data.progress,
                   minHeight: 7,
@@ -118,7 +207,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
                 const SizedBox(height: 16),
 
-                // رسالة تظهر إذا لم توجد مهام
+                // حالة عدم وجود مهام
                 if (data.tasks.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(24),
@@ -128,16 +217,15 @@ class _TasksScreenState extends State<TasksScreen> {
                     ),
                   ),
 
-                // عرض جميع المهام القادمة من قاعدة البيانات
+                // عرض المهام
                 ...data.tasks.map(
                   (task) => Card(
                     elevation: 0,
                     color: const Color(0xFFFAFAFF),
+                    margin: const EdgeInsets.only(bottom: 10),
                     child: CheckboxListTile(
                       activeColor: AppColors.purple,
                       value: task.done,
-
-                      // عنوان المهمة
                       title: Text(
                         task.title,
                         style: TextStyle(
@@ -145,26 +233,43 @@ class _TasksScreenState extends State<TasksScreen> {
                               task.done ? TextDecoration.lineThrough : null,
                         ),
                       ),
-
-                      // تفاصيل المهمة
                       subtitle: Text(
                         '${task.subject} • ${task.priority}'
                         '${task.dueDate == null ? '' : ' • Due ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}'}',
                       ),
-
-                      // حفظ حالة الإنجاز في قاعدة البيانات
                       onChanged: (value) {
                         if (value != null) {
                           _toggleTask(context, task, value);
                         }
                       },
+                      secondary: IconButton(
+                        tooltip: 'Delete task',
+                        icon: deletingTasks.contains(task.id)
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
+                        onPressed:
+                            task.id == null || deletingTasks.contains(task.id)
+                                ? null
+                                : () {
+                                    _deleteTask(context, task);
+                                  },
+                      ),
                     ),
                   ),
                 ),
 
                 const SizedBox(height: 12),
 
-                // زر فتح شاشة إضافة مهمة جديدة
+                // إضافة مهمة
                 FilledButton.icon(
                   onPressed: () {
                     Navigator.pushNamed(context, '/add-task');
@@ -173,8 +278,9 @@ class _TasksScreenState extends State<TasksScreen> {
                   label: const Text('Add Task'),
                 ),
 
-                // زر إعادة تحميل المهام
                 const SizedBox(height: 8),
+
+                // تحديث قائمة المهام
                 TextButton.icon(
                   onPressed: data.isLoadingTasks ? null : data.loadTasks,
                   icon: const Icon(Icons.refresh),
@@ -184,8 +290,6 @@ class _TasksScreenState extends State<TasksScreen> {
             );
           },
         ),
-
-        // شريط التنقل السفلي
         bottomNavigationBar: const AppBottomNav(
           selectedIndex: 1,
         ),

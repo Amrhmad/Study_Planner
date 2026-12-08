@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,7 +45,6 @@ class ApiService {
     return data;
   }
 
-  // حفظ بيانات جلسة المستخدم
   static Future<void> _saveUserSession(
     Map<String, dynamic> data,
   ) async {
@@ -96,7 +94,6 @@ class ApiService {
     }
   }
 
-  // جلب بيانات المستخدم
   static Future<Map<String, dynamic>> getProfile() async {
     final response = await http.get(
       Uri.parse('$baseUrl/auth/me'),
@@ -110,7 +107,6 @@ class ApiService {
     return user;
   }
 
-  // تحديث بيانات المستخدم
   static Future<Map<String, dynamic>> updateProfile({
     String? name,
     String? profileImage,
@@ -147,7 +143,6 @@ class ApiService {
 
   // ================= TASKS =================
 
-  // جلب جميع المهام من قاعدة البيانات
   static Future<List<Map<String, dynamic>>> getTasks() async {
     final response = await http.get(
       Uri.parse('$baseUrl/tasks'),
@@ -160,7 +155,6 @@ class ApiService {
     return tasks.map((task) => Map<String, dynamic>.from(task)).toList();
   }
 
-  // إضافة مهمة جديدة
   static Future<void> addTask({
     required String title,
     required String subject,
@@ -181,7 +175,6 @@ class ApiService {
     _handleResponse(response);
   }
 
-  // تحديث مهمة
   static Future<void> updateTask({
     required int id,
     required String title,
@@ -205,7 +198,6 @@ class ApiService {
     _handleResponse(response);
   }
 
-  // حذف مهمة
   static Future<void> deleteTask(int id) async {
     final response = await http.delete(
       Uri.parse('$baseUrl/tasks/$id'),
@@ -215,9 +207,54 @@ class ApiService {
     _handleResponse(response);
   }
 
+  // ================= EXAMS =================
+
+  // جلب الاختبارات
+  static Future<List<Map<String, dynamic>>> getExams() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/exams'),
+      headers: await _authHeaders(),
+    );
+
+    final data = _handleResponse(response);
+    final exams = data['exams'] as List;
+
+    return exams.map((exam) => Map<String, dynamic>.from(exam)).toList();
+  }
+
+  // إضافة اختبار
+  static Future<void> addExam({
+    required String subject,
+    required DateTime date,
+  }) async {
+    final examDate = '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/exams'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'subject': subject.trim(),
+        'exam_date': examDate,
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
+  // حذف اختبار
+  static Future<void> deleteExam(int id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/exams/$id'),
+      headers: await _authHeaders(),
+    );
+
+    _handleResponse(response);
+  }
+
   // ================= HELPERS =================
 
-  // تجهيز Headers مع رمز تسجيل الدخول
   static Future<Map<String, String>> _authHeaders() async {
     final token = await getToken();
 
@@ -231,7 +268,6 @@ class ApiService {
     };
   }
 
-  // معالجة استجابة السيرفر
   static Map<String, dynamic> _handleResponse(
     http.Response response,
   ) {
@@ -247,36 +283,29 @@ class ApiService {
       return data;
     }
 
-    throw Exception(
-      data['message'] ?? 'Something went wrong.',
-    );
+    throw Exception(data['message'] ?? 'Something went wrong.');
   }
 
-  // جلب رمز تسجيل الدخول
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
 
-  // جلب اسم المستخدم
   static Future<String?> getUserName() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_name');
   }
 
-  // جلب البريد الإلكتروني
   static Future<String?> getUserEmail() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_email');
   }
 
-  // التحقق من تسجيل الدخول
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     return token != null && token.isNotEmpty;
   }
 
-  // تسجيل الخروج
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
 

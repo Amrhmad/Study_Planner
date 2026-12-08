@@ -1,146 +1,97 @@
+import 'package:flutter/material.dart';
 
-import 'package:flutter/material.dart'; // استيراد مكتبة Flutter لبناء واجهة المستخدم
-import '../main.dart'; // استيراد الملف الرئيسي للوصول إلى الألوان المستخدمة
-import '../app_state.dart'; // استيراد بيانات التطبيق وإدارة الاختبارات
-import '../widgets/app_bottom_nav.dart'; // استيراد شريط التنقل السفلي
+import '../main.dart';
+import '../app_state.dart';
+import '../widgets/app_bottom_nav.dart';
 
-// إنشاء شاشة الاختبارات القادمة
-class ExamsScreen extends StatelessWidget {
-  // اسم المسار المستخدم للوصول إلى الشاشة
+class ExamsScreen extends StatefulWidget {
   static const routeName = '/exams';
 
-  // المُنشئ الخاص بالشاشة
   const ExamsScreen({super.key});
 
-  // دالة لإضافة اختبار جديد
-  Future<void> _addExam(BuildContext context) async {
-    // متحكم لتخزين اسم المادة التي يدخلها المستخدم
+  @override
+  State<ExamsScreen> createState() => _ExamsScreenState();
+}
+
+class _ExamsScreenState extends State<ExamsScreen> {
+  final data = StudyPlannerState.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    data.loadExams();
+  }
+
+  // إضافة اختبار وحفظه في قاعدة البيانات
+  Future<void> _addExam() async {
     final subject = TextEditingController();
-
-    // متغير لتخزين تاريخ الاختبار، ويمكن أن يكون فارغًا
     DateTime? date;
-
-    // مفتاح للتحقق من صحة النموذج
     final formKey = GlobalKey<FormState>();
 
-    // عرض نافذة منبثقة لإضافة الاختبار وانتظار النتيجة
     final result = await showDialog<bool>(
-      // تحديد سياق الشاشة الحالية
       context: context,
-
-      // بناء محتوى النافذة المنبثقة
       builder: (dialogContext) => StatefulBuilder(
-        // السماح بتحديث محتوى النافذة عند تغيير البيانات
         builder: (context, setDialogState) => AlertDialog(
-          // عنوان النافذة
           title: const Text('Add Exam'),
-
-          // محتوى النافذة
           content: Form(
-            // ربط النموذج بمفتاح التحقق
             key: formKey,
-
-            // ترتيب حقول الإدخال عموديًا
             child: Column(
-              // جعل ارتفاع العمود مناسبًا لمحتواه
               mainAxisSize: MainAxisSize.min,
-
-              // العناصر الموجودة داخل النافذة
               children: [
-                // حقل إدخال اسم المادة
                 TextFormField(
-                  // ربط الحقل بالمتحكم لتخزين النص
                   controller: subject,
-
-                  // تحديد النص الظاهر داخل الحقل
                   decoration: const InputDecoration(
                     labelText: 'Subject',
                   ),
-
-                  // التحقق من أن اسم المادة غير فارغ
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty
-                          // إظهار رسالة إذا لم يُدخل المستخدم اسم المادة
-                          ? 'Enter a subject'
-                          // عدم إظهار خطأ إذا كانت البيانات صحيحة
-                          : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a subject'
+                      : null,
                 ),
-
-                // إضافة مسافة بين الحقول
                 const SizedBox(height: 12),
-
-                // زر لفتح نافذة اختيار تاريخ الاختبار
                 OutlinedButton.icon(
-                  // تنفيذ هذا الجزء عند الضغط على الزر
                   onPressed: () async {
-                    // الحصول على التاريخ الحالي
                     final now = DateTime.now();
 
-                    // عرض نافذة اختيار التاريخ
                     final picked = await showDatePicker(
-                      // تحديد سياق النافذة الحالية
                       context: context,
-
-                      // استخدام التاريخ المحدد سابقًا أو تاريخ اليوم
                       initialDate: date ?? now,
-
-                      // منع اختيار تاريخ قبل اليوم
                       firstDate: DateTime(
                         now.year,
                         now.month,
                         now.day,
                       ),
-
-                      // السماح باختيار تاريخ خلال السنوات الخمس القادمة
                       lastDate: DateTime(now.year + 5),
                     );
 
-                    // التأكد من أن المستخدم اختار تاريخًا
                     if (picked != null) {
-                      // حفظ التاريخ وتحديث محتوى النافذة
-                      setDialogState(() => date = picked);
+                      setDialogState(() {
+                        date = picked;
+                      });
                     }
                   },
-
-                  // عرض أيقونة التقويم
                   icon: const Icon(Icons.calendar_month),
-
-                  // تغيير نص الزر حسب اختيار التاريخ
                   label: Text(
-                    // عرض النص الافتراضي إذا لم يُحدد تاريخ
                     date == null
                         ? 'Choose exam date'
-                        // عرض التاريخ الذي اختاره المستخدم
                         : '${date!.day}/${date!.month}/${date!.year}',
                   ),
                 ),
               ],
             ),
           ),
-
-          // الأزرار الموجودة أسفل النافذة
           actions: [
-            // زر إلغاء إضافة الاختبار
             TextButton(
-              // إغلاق النافذة وإرجاع false
-              onPressed: () => Navigator.pop(dialogContext, false),
-
-              // النص الظاهر على الزر
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
               child: const Text('Cancel'),
             ),
-
-            // زر تأكيد إضافة الاختبار
             FilledButton(
-              // التحقق من البيانات عند الضغط
               onPressed: () {
-                // التأكد من صحة اسم المادة ومن اختيار تاريخ
                 if (formKey.currentState!.validate() && date != null) {
-                  // إغلاق النافذة وإرجاع true عند نجاح التحقق
                   Navigator.pop(dialogContext, true);
                 }
               },
-
-              // النص الظاهر على الزر
               child: const Text('Add'),
             ),
           ],
@@ -148,248 +99,284 @@ class ExamsScreen extends StatelessWidget {
       ),
     );
 
-    // إذا تم تأكيد الإضافة وكان التاريخ موجودًا
+    if (!mounted) {
+      subject.dispose();
+      return;
+    }
+
     if (result == true && date != null) {
-      // إضافة الاختبار إلى بيانات التطبيق المشتركة
-      StudyPlannerState.instance.addExam(
-        // إنشاء كائن جديد يحتوي على بيانات الاختبار
-        StudyExam(
-          // حفظ اسم المادة بعد إزالة المسافات الزائدة
-          subject: subject.text.trim(),
+      try {
+        await data.addExam(
+          StudyExam(
+            subject: subject.text.trim(),
+            date: date!,
+          ),
+        );
 
-          // حفظ تاريخ الاختبار
-          date: date!,
-        ),
-      );
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Exam added successfully.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to add exam: $error'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
 
-    // إذا تم التأكيد دون وجود تاريخ، اعرض رسالة تنبيه
-    if (result == true && date == null && context.mounted) {
-      // عرض رسالة للمستخدم أسفل الشاشة
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          // نص رسالة التنبيه
-          content: Text('Please choose an exam date.'),
-        ),
-      );
-    }
-
-    // التخلص من متحكم اسم المادة بعد الانتهاء
     subject.dispose();
   }
 
-  // بناء واجهة شاشة الاختبارات
+  // حذف اختبار من قاعدة البيانات
+  Future<void> _deleteExam(StudyExam exam) async {
+    if (exam.id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Exam ID is missing. Please refresh exams.'),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Exam'),
+        content: Text(
+          'Are you sure you want to delete "${exam.subject}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await data.deleteExam(exam);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Exam deleted successfully.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete exam: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // الحصول على النسخة المشتركة من بيانات التطبيق
-    final data = StudyPlannerState.instance;
-
-    // إعادة بناء الواجهة عند حدوث تغيير في بيانات الاختبارات
     return AnimatedBuilder(
-      // تحديد مصدر البيانات الذي نراقب تغييراته
       animation: data,
-
-      // بناء محتوى الشاشة عند تغير البيانات
       builder: (context, _) {
-        // نسخ قائمة الاختبارات وترتيبها حسب التاريخ من الأقدم إلى الأحدث
-        final exams = [...data.exams]
-          ..sort((a, b) => a.date.compareTo(b.date));
+        final exams = [...data.exams]..sort((a, b) => a.date.compareTo(b.date));
 
-        // إنشاء قائمة بالاختبارات التي لم يمر موعدها
-        final upcoming = exams
-            .where(
-              // استبعاد الاختبارات التي مضى تاريخها بأكثر من يوم
-              (exam) => !exam.date.isBefore(
-                DateTime.now().subtract(const Duration(days: 1)),
-              ),
-            )
-            .toList();
+        final now = DateTime.now();
 
-        // تحديد الاختبار القادم، أو null إذا لم توجد اختبارات قادمة
-        final StudyExam? next =
-            upcoming.isEmpty ? null : upcoming.first;
+        final upcoming = exams.where((exam) {
+          final examDay = DateTime(
+            exam.date.year,
+            exam.date.month,
+            exam.date.day,
+          );
 
-        // بناء الهيكل الرئيسي للشاشة
+          final today = DateTime(now.year, now.month, now.day);
+
+          return !examDay.isBefore(today);
+        }).toList();
+
+        final StudyExam? next = upcoming.isEmpty ? null : upcoming.first;
+
         return Scaffold(
-          // شريط العنوان أعلى الشاشة
           appBar: AppBar(
-            // عنوان الشاشة
             title: const Text('Upcoming Exams'),
-          ),
-
-          // قائمة قابلة للتمرير تحتوي على محتوى الشاشة
-          body: ListView(
-            // إضافة مسافة داخلية حول المحتوى
-            padding: const EdgeInsets.all(20),
-
-            // عناصر الشاشة
-            children: [
-              // عرض بطاقة الاختبار القادم إذا كان موجودًا
-              if (next != null)
-                Container(
-                  // إضافة مساحة داخلية داخل البطاقة
-                  padding: const EdgeInsets.all(20),
-
-                  // تنسيق خلفية البطاقة وحوافها
-                  decoration: BoxDecoration(
-                    // تحديد لون البطاقة البنفسجي
-                    color: AppColors.purple,
-
-                    // جعل زوايا البطاقة دائرية
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-
-                  // ترتيب معلومات الاختبار عموديًا
-                  child: Column(
-                    // محاذاة المحتوى إلى اليسار
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    // عناصر بطاقة الاختبار القادم
-                    children: [
-                      // عنوان البطاقة
-                      const Text(
-                        'Next Exam',
-
-                        // تحديد لون النص بالأبيض
-                        style: TextStyle(
-                          color: Colors.white,
-                        ),
-                      ),
-
-                      // إضافة مسافة بعد العنوان
-                      const SizedBox(height: 10),
-
-                      // عرض اسم مادة الاختبار القادم
-                      Text(
-                        next.subject,
-
-                        // تنسيق اسم المادة
-                        style: const TextStyle(
-                          // جعل لون النص أبيض
-                          color: Colors.white,
-
-                          // تكبير حجم الخط
-                          fontSize: 22,
-
-                          // جعل الخط عريضًا
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      // إضافة مسافة بعد اسم المادة
-                      const SizedBox(height: 8),
-
-                      // عرض تاريخ الاختبار القادم
-                      Text(
-                        '${next.date.day}/${next.date.month}/${next.date.year}',
-
-                        // تحديد لون التاريخ بالأبيض
-                        style: const TextStyle(
-                          color: Colors.white,
-                        ),
-                      ),
-
-                      // إضافة مسافة قبل عرض الوقت المتبقي
-                      const SizedBox(height: 12),
-
-                      // عرض ما إذا كان الاختبار اليوم أو عدد الأيام المتبقية
-                      Text(
-                        // إذا كان الفرق بالأيام صفرًا أو أقل، اعرض Today
-                        next.date.difference(DateTime.now()).inDays <= 0
-                            ? 'Today'
-                            // وإلا اعرض عدد الأيام المتبقية
-                            : '${next.date.difference(DateTime.now()).inDays} days left',
-
-                        // تحديد لون النص بالأبيض
-                        style: const TextStyle(
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              // إذا لم توجد اختبارات قادمة، اعرض هذه الرسالة
-              else
-                const Text(
-                  'No upcoming exams. Add an exam to get started.',
-                ),
-
-              // إضافة مسافة قبل قائمة جميع الاختبارات
-              const SizedBox(height: 24),
-
-              // عنوان قسم جميع الاختبارات
-              const Text(
-                'All Exams',
-
-                // تنسيق عنوان القسم
-                style: TextStyle(
-                  // تحديد حجم الخط
-                  fontSize: 18,
-
-                  // جعل الخط عريضًا
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              // إضافة مسافة قبل بطاقات الاختبارات
-              const SizedBox(height: 12),
-
-              // المرور على جميع الاختبارات وعرض كل اختبار في بطاقة
-              ...exams.map(
-                (exam) => Card(
-                  // إزالة الظل من البطاقة
-                  elevation: 0,
-
-                  // تحديد لون خلفية البطاقة
-                  color: const Color(0xFFFAFAFF),
-
-                  // إضافة مسافة أسفل كل بطاقة
-                  margin: const EdgeInsets.only(bottom: 10),
-
-                  // ترتيب معلومات الاختبار داخل البطاقة
-                  child: ListTile(
-                    // أيقونة المدرسة بجانب بيانات الاختبار
-                    leading: const CircleAvatar(
-                      // لون خلفية الدائرة
-                      backgroundColor: AppColors.lightPurple,
-
-                      // الأيقونة داخل الدائرة
-                      child: Icon(
-                        Icons.school,
-
-                        // تحديد لون الأيقونة
-                        color: AppColors.purple,
-                      ),
-                    ),
-
-                    // عرض اسم مادة الاختبار
-                    title: Text(exam.subject),
-
-                    // عرض تاريخ الاختبار
-                    subtitle: Text(
-                      '${exam.date.day}/${exam.date.month}/${exam.date.year}',
-                    ),
-                  ),
-                ),
-              ),
-
-              // زر لفتح نافذة إضافة اختبار جديد
-              OutlinedButton.icon(
-                // استدعاء دالة إضافة الاختبار عند الضغط
-                onPressed: () => _addExam(context),
-
-                // عرض أيقونة الإضافة
-                icon: const Icon(Icons.add),
-
-                // النص الظاهر على الزر
-                label: const Text('Add Exam'),
+            actions: [
+              IconButton(
+                onPressed: data.isLoadingExams ? null : data.loadExams,
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Refresh exams',
               ),
             ],
           ),
+          body: Builder(
+            builder: (context) {
+              if (data.isLoadingExams && exams.isEmpty) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
 
-          // عرض شريط التنقل السفلي
+              if (data.examsError != null && exams.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Could not load exams.\n${data.examsError}',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: data.loadExams,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Try Again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  if (next != null)
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: AppColors.purple,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Next Exam',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            next.subject,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${next.date.day}/${next.date.month}/${next.date.year}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            DateTime(
+                                      next.date.year,
+                                      next.date.month,
+                                      next.date.day,
+                                    )
+                                        .difference(
+                                          DateTime(
+                                              now.year, now.month, now.day),
+                                        )
+                                        .inDays ==
+                                    0
+                                ? 'Today'
+                                : '${DateTime(next.date.year, next.date.month, next.date.day).difference(DateTime(now.year, now.month, now.day)).inDays} days left',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    const Text(
+                      'No upcoming exams. Add an exam to get started.',
+                    ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'All Exams',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (exams.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No exams yet. Add your first exam.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ...exams.map(
+                    (exam) => Card(
+                      elevation: 0,
+                      color: const Color(0xFFFAFAFF),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: AppColors.lightPurple,
+                          child: Icon(
+                            Icons.school,
+                            color: AppColors.purple,
+                          ),
+                        ),
+                        title: Text(exam.subject),
+                        subtitle: Text(
+                          '${exam.date.day}/${exam.date.month}/${exam.date.year}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Delete exam',
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
+                          onPressed: () => _deleteExam(exam),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _addExam,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Exam'),
+                  ),
+                ],
+              );
+            },
+          ),
           bottomNavigationBar: const AppBottomNav(
-            // تحديد أن عنصر الاختبارات هو المحدد في شريط التنقل
             selectedIndex: 2,
           ),
         );
