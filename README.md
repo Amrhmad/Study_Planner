@@ -4,9 +4,9 @@ A Flutter-based study planner application with a Node.js, Express, TypeScript ba
 
 ## Project Overview
 
-Study Planner helps students organize their academic tasks, track task completion, manage their profile, and plan their studies.
+Study Planner helps students organize their academic tasks, track task completion, manage their profile, and plan their studies through a weekly study schedule.
 
-The application was initially developed using mock data for demonstration and UI development. It was later updated to integrate with a real backend API and MySQL database.
+The application was initially developed using mock data for demonstration and UI development. It was later updated to integrate with a real backend API and a persistent MySQL database.
 
 ## Technologies Used
 
@@ -34,27 +34,38 @@ The original mock task and exam examples are retained in the source code for dem
 
 The application was updated to communicate with a Node.js backend and a MySQL database.
 
-Task and exam management features now use the backend API instead of relying on the original mock data.
+Task, exam, and study schedule management now use the backend API instead of relying on the original mock data.
 
 #### Task Management
 
-Implemented task operations include:
+Implemented operations include:
 
 - Fetching tasks from the database.
 - Adding new tasks.
 - Updating task completion status.
 - Deleting tasks through the API.
+- Keeping task data persistent after refreshing the application.
 
 #### Exam Management
 
-Implemented exam operations include:
+Implemented operations include:
 
 - Fetching exams from the database.
 - Adding new exams.
 - Deleting exams through the API.
 - Keeping exam data persistent after refreshing the application.
 
-Tasks and exams are associated with the authenticated user.
+#### Study Schedule Management
+
+Implemented operations include:
+
+- Fetching study schedule items from the database.
+- Adding new classes with a day, time, subject, and location.
+- Deleting schedule items through the API.
+- Displaying schedule items organized by day.
+- Keeping schedule data persistent after refreshing the application.
+
+Tasks, exams, and schedule items are associated with the authenticated user.
 
 ## Data Storage
 
@@ -64,7 +75,7 @@ Tasks and exams are associated with the authenticated user.
 | User profile | Backend API and MySQL |
 | Study tasks | MySQL database hosted on Aiven |
 | Exams | MySQL database hosted on Aiven |
-| Study schedule | Local application state |
+| Study schedule | MySQL database hosted on Aiven |
 | Original mock tasks and exams | Retained in source code for demonstration |
 
 ## Project Structure
@@ -73,9 +84,11 @@ Tasks and exams are associated with the authenticated user.
 - `lib/screens/` – Application screens.
 - `lib/services/api_service.dart` – API communication.
 - `lib/app_state.dart` – Shared application state and mock data.
+- `lib/widgets/` – Reusable UI components.
 - `backend/` – Node.js and Express backend.
-- `backend/src/routes/` – API routes.
+- `backend/src/routes/` – Authentication, tasks, exams, and schedule API routes.
 - `backend/src/config/` – Database configuration.
+- `backend/src/middleware/` – Authentication middleware.
 
 ## How to Run the Project
 
@@ -121,6 +134,6 @@ Make sure the backend is running before using features that require the API.
 
 ## Development Notes
 
-This project demonstrates the transition from a Flutter application using mock data to an application integrated with a backend API and a persistent MySQL database.
+This project demonstrates the transition from a Flutter application using mock data to a full-stack application integrated with a backend API and a persistent MySQL database.
 
-Task and exam data are stored in the database, while the study schedule currently uses local application state.
+The task management, exam management, and study schedule features are connected to the backend and use MySQL for persistent

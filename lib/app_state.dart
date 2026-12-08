@@ -46,14 +46,17 @@ class StudyExam {
 }
 
 // كلاس يمثل حصة دراسية
+
 class ScheduleItem {
   ScheduleItem({
+    this.id,
     required this.day,
     required this.time,
     required this.subject,
     required this.location,
   });
 
+  final int? id;
   final String day;
   final String time;
   final String subject;
@@ -280,33 +283,61 @@ class StudyPlannerState extends ChangeNotifier {
 
   // ================= SCHEDULE =================
 
-  // الجدول الدراسي التجريبي
-  final List<ScheduleItem> schedule = [
-    ScheduleItem(
-      day: 'Mon',
-      time: '09:00',
-      subject: 'Mathematics',
-      location: 'Room 204',
-    ),
-    ScheduleItem(
-      day: 'Mon',
-      time: '11:00',
-      subject: 'Media Studies',
-      location: 'Lecture Hall',
-    ),
-    ScheduleItem(
-      day: 'Mon',
-      time: '14:00',
-      subject: 'Software Engineering',
-      location: 'Lab 2',
-    ),
-    ScheduleItem(
-      day: 'Mon',
-      time: '16:00',
-      subject: 'Self-study',
-      location: 'Library',
-    ),
-  ];
+  // المواعيد الدراسية المحفوظة في قاعدة البيانات
+  final List<ScheduleItem> schedule = [];
+
+  bool isLoadingSchedule = false;
+  String? scheduleError;
+
+  // تحميل المواعيد من قاعدة البيانات
+  Future<void> loadSchedule() async {
+    isLoadingSchedule = true;
+    scheduleError = null;
+    notifyListeners();
+
+    try {
+      final items = await ApiService.getSchedule();
+
+      schedule
+        ..clear()
+        ..addAll(items.map((item) {
+          return ScheduleItem(
+            id: int.parse(item['id'].toString()),
+            day: item['day'].toString(),
+            time: item['time'].toString(),
+            subject: item['subject'].toString(),
+            location: item['location'].toString(),
+          );
+        }));
+    } catch (e) {
+      scheduleError = e.toString();
+    } finally {
+      isLoadingSchedule = false;
+      notifyListeners();
+    }
+  }
+
+  // إضافة موعد جديد
+  Future<void> addScheduleItem(ScheduleItem item) async {
+    await ApiService.addSchedule(
+      day: item.day,
+      time: item.time,
+      subject: item.subject,
+      location: item.location,
+    );
+
+    await loadSchedule();
+  }
+
+  // حذف موعد
+  Future<void> deleteScheduleItem(ScheduleItem item) async {
+    if (item.id == null) {
+      throw Exception('Invalid schedule item ID.');
+    }
+
+    await ApiService.deleteSchedule(item.id!);
+    await loadSchedule();
+  }
 
   // الحسابات التجريبية القديمة
   final Map<String, String> _accounts = {
@@ -342,11 +373,5 @@ class StudyPlannerState extends ChangeNotifier {
 
     notifyListeners();
     return true;
-  }
-
-  // إضافة حصة دراسية
-  void addScheduleItem(ScheduleItem item) {
-    schedule.add(item);
-    notifyListeners();
   }
 }

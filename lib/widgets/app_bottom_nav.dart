@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 
-// شريط تنقل مشترك يظهر في الشاشات الرئيسية الأربع.
 class AppBottomNav extends StatelessWidget {
   final int selectedIndex;
 
@@ -11,13 +10,21 @@ class AppBottomNav extends StatelessWidget {
     '/home',
     '/tasks',
     '/exams',
+    '/schedule',
   ];
 
-  static const _labels = ['Home', 'Tasks', 'Exams'];
+  static const _labels = [
+    'Home',
+    'Tasks',
+    'Exams',
+    'Schedule',
+  ];
+
   static const _icons = [
     Icons.home_outlined,
     Icons.checklist_outlined,
     Icons.school_outlined,
+    Icons.calendar_month_outlined,
   ];
 
   @override
@@ -26,7 +33,8 @@ class AppBottomNav extends StatelessWidget {
       selectedIndex: selectedIndex,
       indicatorColor: AppColors.lightPurple,
       onDestinationSelected: (index) {
-        // نستخدم pushReplacement حتى لا تتراكم نفس الشاشات عند التنقل.
+        if (index == selectedIndex) return;
+
         Navigator.pushReplacementNamed(context, _routes[index]);
       },
       destinations: List.generate(

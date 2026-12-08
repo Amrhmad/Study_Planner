@@ -253,6 +253,52 @@ class ApiService {
     _handleResponse(response);
   }
 
+  // ================= SCHEDULE =================
+
+  // جلب المواعيد الدراسية
+  static Future<List<Map<String, dynamic>>> getSchedule() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/schedule'),
+      headers: await _authHeaders(),
+    );
+
+    final data = _handleResponse(response);
+    final items = data['schedule'] as List;
+
+    return items.map((item) => Map<String, dynamic>.from(item)).toList();
+  }
+
+  // إضافة موعد دراسي
+  static Future<void> addSchedule({
+    required String day,
+    required String time,
+    required String subject,
+    required String location,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/schedule'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'day': day,
+        'time': time,
+        'subject': subject.trim(),
+        'location': location.trim(),
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
+  // حذف موعد دراسي
+  static Future<void> deleteSchedule(int id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/schedule/$id'),
+      headers: await _authHeaders(),
+    );
+
+    _handleResponse(response);
+  }
+
   // ================= HELPERS =================
 
   static Future<Map<String, String>> _authHeaders() async {

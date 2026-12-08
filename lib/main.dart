@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/tasks_screen.dart';
 import 'screens/add_task_screen.dart';
 import 'screens/exams_screen.dart';
+import 'screens/schedule_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/profile_screen.dart';
@@ -42,8 +43,6 @@ class StudyPlannerApp extends StatelessWidget {
       supportedLocales: const [Locale('en')],
       title: 'Study Planner',
       debugShowCheckedModeBanner: false,
-
-      // التصميم العام
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: AppColors.background,
@@ -81,20 +80,15 @@ class StudyPlannerApp extends StatelessWidget {
           ),
         ),
       ),
-
-      // شاشة تسجيل الدخول
       initialRoute: LoginScreen.routeName,
-
-      // مسارات التنقل
       routes: {
         HomeScreen.routeName: (_) => const HomeScreen(),
         TasksScreen.routeName: (_) => const TasksScreen(),
         AddTaskScreen.routeName: (_) => const AddTaskScreen(),
         ExamsScreen.routeName: (_) => const ExamsScreen(),
+        ScheduleScreen.routeName: (_) => const ScheduleScreen(),
         LoginScreen.routeName: (_) => const LoginScreen(),
         SignupScreen.routeName: (_) => const SignupScreen(),
-
-        // صفحة الملف الشخصي
         ProfileScreen.routeName: (_) => const ProfileScreen(),
       },
     );
