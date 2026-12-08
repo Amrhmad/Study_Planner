@@ -1,67 +1,105 @@
+import 'dart:convert';
 
-import 'package:flutter/material.dart'; // استيراد مكتبة Flutter لبناء واجهة المستخدم
-import '../main.dart'; // استيراد الملف الرئيسي للوصول إلى الألوان
-import '../app_state.dart'; // استيراد بيانات التطبيق والمهام
-import '../widgets/app_bottom_nav.dart'; // استيراد شريط التنقل السفلي
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// إنشاء الشاشة الرئيسية للتطبيق
-class HomeScreen extends StatelessWidget {
-  // اسم المسار المستخدم لفتح الشاشة الرئيسية
+import '../main.dart';
+import '../app_state.dart';
+import '../widgets/app_bottom_nav.dart';
+import 'profile_screen.dart';
+
+class HomeScreen extends StatefulWidget {
   static const routeName = '/home';
 
-  // المُنشئ الخاص بالشاشة
   const HomeScreen({super.key});
 
-  // الدالة المسؤولة عن بناء واجهة الشاشة
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String? profileImage;
+
+  @override
+  void initState() {
+    super.initState();
+
+    loadProfileImage();
+
+    // تحميل المهام من قاعدة البيانات عند فتح الصفحة
+    StudyPlannerState.instance.loadTasks();
+  }
+
+  Future<void> loadProfileImage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedImage = prefs.getString('profile_image');
+
+      String? cleanBase64;
+
+      if (savedImage != null && savedImage.isNotEmpty) {
+        cleanBase64 =
+            savedImage.contains(',') ? savedImage.split(',').last : savedImage;
+
+        base64Decode(cleanBase64);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        profileImage = cleanBase64;
+      });
+    } catch (e) {
+      debugPrint('Profile image loading error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        profileImage = null;
+      });
+    }
+  }
+
+  Future<void> toggleTask(StudyTask task, bool done) async {
+    try {
+      await StudyPlannerState.instance.toggleTask(task, done);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update task: $e'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // الحصول على النسخة المشتركة من بيانات التطبيق
     final data = StudyPlannerState.instance;
 
-    // إعادة بناء الواجهة تلقائيًا عند تغير البيانات
     return AnimatedBuilder(
-      // تحديد البيانات التي نراقب تغييراتها
       animation: data,
-
-      // بناء محتوى الشاشة عند تغير البيانات
       builder: (context, _) => Scaffold(
-        // التأكد من عدم تداخل المحتوى مع شريط الحالة أو مناطق النظام
         body: SafeArea(
-          // إنشاء قائمة قابلة للتمرير
           child: ListView(
-            // تحديد المسافة الداخلية حول المحتوى
             padding: const EdgeInsets.all(24),
-
-            // العناصر الموجودة في الشاشة الرئيسية
             children: [
-              // صف يحتوي على رسالة الترحيب والصورة الرمزية
               Row(
                 children: [
-                  // السماح لقسم الترحيب باستخدام المساحة المتبقية
                   Expanded(
-                    // ترتيب رسائل الترحيب عموديًا
                     child: Column(
-                      // محاذاة النصوص إلى اليسار
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // عرض اسم المستخدم في رسالة الترحيب
                         Text(
                           'Welcome, ${data.currentName}',
-
-                          // تنسيق لون نص الترحيب
                           style: const TextStyle(
                             color: AppColors.muted,
                           ),
                         ),
-
-                        // إضافة مسافة بين رسالتي الترحيب
                         const SizedBox(height: 8),
-
-                        // عرض رسالة تشجيعية للمستخدم
                         const Text(
                           'Ready to study?',
-
-                          // تنسيق الرسالة من حيث الحجم والوزن واللون
                           style: TextStyle(
                             fontSize: 25,
                             fontWeight: FontWeight.bold,
@@ -71,240 +109,187 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.pushNamed(
+                        context,
+                        ProfileScreen.routeName,
+                      );
 
-                  // إنشاء دائرة تعرض الحرف الأول من اسم المستخدم
-                  CircleAvatar(
-                    // تحديد لون خلفية الدائرة
-                    backgroundColor: AppColors.purple,
-
-                    // عرض الحرف داخل الدائرة
-                    child: Text(
-                      // إذا كان الاسم فارغًا، اعرض S، وإلا اعرض أول حرف كبيرًا
-                      data.currentName.isEmpty
-                          ? 'S'
-                          : data.currentName[0].toUpperCase(),
-
-                      // جعل لون الحرف أبيض
-                      style: const TextStyle(
-                        color: Colors.white,
-                      ),
+                      await loadProfileImage();
+                    },
+                    borderRadius: BorderRadius.circular(30),
+                    child: CircleAvatar(
+                      radius: 27,
+                      backgroundColor: AppColors.lightPurple,
+                      backgroundImage: profileImage != null
+                          ? MemoryImage(base64Decode(profileImage!))
+                          : null,
+                      child: profileImage == null
+                          ? const Icon(
+                              Icons.person,
+                              color: AppColors.purple,
+                              size: 30,
+                            )
+                          : null,
                     ),
                   ),
                 ],
               ),
 
-              // إضافة مسافة بعد قسم الترحيب
               const SizedBox(height: 28),
 
-              // عنوان قسم ملخص اليوم
               const Text(
                 'Today’s Overview',
-
-                // تنسيق عنوان القسم
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
 
-              // إضافة مسافة قبل بطاقة تقدم المهام
               const SizedBox(height: 12),
 
-              // إنشاء بطاقة تعرض نسبة إنجاز المهام
               Container(
-                // إضافة مساحة داخلية داخل البطاقة
                 padding: const EdgeInsets.all(20),
-
-                // تنسيق خلفية البطاقة وحوافها
                 decoration: BoxDecoration(
-                  // تحديد لون خلفية البطاقة
                   color: AppColors.purple,
-
-                  // جعل زوايا البطاقة دائرية
                   borderRadius: BorderRadius.circular(18),
                 ),
-
-                // ترتيب معلومات التقدم عموديًا
                 child: Column(
-                  // محاذاة المحتوى إلى اليسار
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // عنوان بطاقة التقدم
                     const Text(
                       'Task Progress',
-
-                      // جعل لون النص أبيض
-                      style: TextStyle(
-                        color: Colors.white,
-                      ),
+                      style: TextStyle(color: Colors.white),
                     ),
-
-                    // إضافة مسافة بعد العنوان
                     const SizedBox(height: 10),
-
-                    // حساب نسبة الإنجاز وتحويلها إلى نسبة مئوية صحيحة
                     Text(
-                      '${(data.progress * 100).round()}%',
-
-                      // تنسيق النسبة المئوية
+                      data.isLoadingTasks
+                          ? 'Loading...'
+                          : '${(data.progress * 100).round()}%',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
-                    // إضافة مسافة بعد نسبة الإنجاز
                     const SizedBox(height: 8),
-
-                    // عرض عدد المهام المكتملة من إجمالي المهام
                     Text(
-                      '${data.completedTasks} of ${data.tasks.length} tasks completed',
-
-                      // جعل لون النص أبيض
-                      style: const TextStyle(
-                        color: Colors.white,
-                      ),
+                      data.isLoadingTasks
+                          ? 'Loading your tasks'
+                          : '${data.completedTasks} of ${data.tasks.length} tasks completed',
+                      style: const TextStyle(color: Colors.white),
                     ),
-
-                    // إضافة مسافة قبل شريط التقدم
                     const SizedBox(height: 12),
-
-                    // جعل زوايا شريط التقدم دائرية
                     ClipRRect(
-                      // تحديد مقدار استدارة الزوايا
                       borderRadius: BorderRadius.circular(8),
-
-                      // إنشاء شريط يوضح نسبة إنجاز المهام
                       child: LinearProgressIndicator(
-                        // تحديد قيمة التقدم من 0 إلى 1
-                        value: data.progress,
-
-                        // تحديد ارتفاع شريط التقدم
+                        value: data.isLoadingTasks ? null : data.progress,
                         minHeight: 8,
-
-                        // تحديد لون خلفية الجزء غير المكتمل
                         backgroundColor: Colors.white24,
-
-                        // تحديد لون الجزء المكتمل باللون الأبيض
                         valueColor:
-                            const AlwaysStoppedAnimation<Color>(
-                          Colors.white,
-                        ),
+                            const AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ),
                   ],
                 ),
               ),
 
-              // إضافة مسافة قبل قسم مهام اليوم
               const SizedBox(height: 26),
 
-              // صف يحتوي على عنوان المهام وزر عرض الكل
               Row(
-                // وضع العنوان في جهة والزر في الجهة المقابلة
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // عنوان قسم مهام اليوم
                   const Text(
                     'Today’s Tasks',
-
-                    // تنسيق عنوان القسم
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  // زر للانتقال إلى شاشة جميع المهام
                   TextButton(
-                    // فتح شاشة المهام عند الضغط على الزر
                     onPressed: () {
                       Navigator.pushNamed(context, '/tasks');
                     },
-
-                    // النص الظاهر على الزر
                     child: const Text('View All'),
                   ),
                 ],
               ),
 
-              // إذا لم توجد مهام، اعرض رسالة للمستخدم
-              if (data.tasks.isEmpty)
-                const Text('No tasks yet. Add your first task.'),
+              // حالة تحميل المهام
+              if (data.isLoadingTasks)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                )
 
-              // عرض أول ثلاث مهام فقط في الشاشة الرئيسية
-              ...data.tasks.take(3).map(
-                // تحويل كل مهمة إلى بطاقة مستقلة
-                (task) => Card(
-                  // تحديد لون خلفية البطاقة
-                  color: const Color(0xFFFAFAFF),
+              // حالة وجود خطأ
+              else if (data.tasksError != null)
+                Column(
+                  children: [
+                    Text(
+                      'Could not load tasks.\n${data.tasksError}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () {
+                        data.loadTasks();
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                )
 
-                  // إزالة الظل من البطاقة
-                  elevation: 0,
+              // حالة عدم وجود مهام
+              else if (data.tasks.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('No tasks yet. Add your first task.'),
+                )
 
-                  // إضافة مسافة أسفل كل بطاقة
-                  margin: const EdgeInsets.only(bottom: 10),
-
-                  // إنشاء عنصر يحتوي على مربع اختيار وبيانات المهمة
-                  child: CheckboxListTile(
-                    // تحديد حالة مربع الاختيار حسب حالة المهمة
-                    value: task.done,
-
-                    // تحديد لون مربع الاختيار عند تحديده
-                    activeColor: AppColors.purple,
-
-                    // عرض اسم المهمة
-                    title: Text(
-                      task.title,
-
-                      // تغيير شكل اسم المهمة حسب حالة الإنجاز
-                      style: TextStyle(
-                        // وضع خط على الاسم إذا اكتملت المهمة
-                        decoration: task.done
-                            ? TextDecoration.lineThrough
-                            // عدم وضع خط إذا لم تكتمل المهمة
-                            : null,
+              // عرض المهام المحملة من قاعدة البيانات
+              else
+                ...data.tasks.take(3).map(
+                      (task) => Card(
+                        color: const Color(0xFFFAFAFF),
+                        elevation: 0,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: CheckboxListTile(
+                          value: task.done,
+                          activeColor: AppColors.purple,
+                          title: Text(
+                            task.title,
+                            style: TextStyle(
+                              decoration:
+                                  task.done ? TextDecoration.lineThrough : null,
+                            ),
+                          ),
+                          subtitle: Text(task.subject),
+                          onChanged: (value) {
+                            toggleTask(task, value ?? false);
+                          },
+                        ),
                       ),
                     ),
 
-                    // عرض اسم المادة المرتبطة بالمهمة
-                    subtitle: Text(task.subject),
-
-                    // تنفيذ هذا الجزء عند تغيير حالة مربع الاختيار
-                    onChanged: (value) {
-                      // تحديث حالة المهمة في بيانات التطبيق المشتركة
-                      // استخدام false إذا كانت القيمة null
-                      data.toggleTask(task, value ?? false);
-                    },
-                  ),
-                ),
-              ),
-
-              // إضافة مسافة قبل زر إضافة مهمة جديدة
               const SizedBox(height: 16),
 
-              // إنشاء زر يحتوي على أيقونة الإضافة ونص
               OutlinedButton.icon(
-                // الانتقال إلى شاشة إضافة مهمة عند الضغط
                 onPressed: () {
                   Navigator.pushNamed(context, '/add-task');
                 },
-
-                // أيقونة علامة الإضافة
                 icon: const Icon(Icons.add),
-
-                // النص الظاهر على الزر
                 label: const Text('Add New Task'),
               ),
             ],
           ),
         ),
-
-        // عرض شريط التنقل السفلي وتحديد الشاشة الرئيسية
-        bottomNavigationBar: const AppBottomNav(
-          selectedIndex: 0,
-        ),
+        bottomNavigationBar: const AppBottomNav(selectedIndex: 0),
       ),
     );
   }

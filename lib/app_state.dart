@@ -1,167 +1,377 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'services/api_service.dart';
 
-import 'package:flutter/foundation.dart'; // استيراد الأدوات اللازمة لإدارة التغييرات في البيانات
+// تحويل التاريخ إلى صيغة YYYY-MM-DD
+String? _formatDate(DateTime? date) {
+  if (date == null) return null;
 
-// بيانات مشتركة بين الشاشات وتبقى أثناء تشغيل التطبيق.
+  final year = date.year.toString();
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
 
-// كلاس يمثل مهمة دراسية واحدة
+  return '$year-$month-$day';
+}
+
+// كلاس يمثل مهمة دراسية
 class StudyTask {
-  // إنشاء مهمة مع تحديد اسمها ومادتها وأولويتها، والتاريخ وحالة الإنجاز اختياريان
-  StudyTask({required this.title, required this.subject, required this.priority, this.dueDate, this.done = false});
+  StudyTask({
+    this.id,
+    required this.title,
+    required this.subject,
+    required this.priority,
+    this.dueDate,
+    this.done = false,
+  });
 
-  // اسم المهمة
+  final int? id;
   final String title;
-
-  // المادة المرتبطة بالمهمة
   final String subject;
-
-  // مستوى أولوية المهمة
   final String priority;
-
-  // تاريخ تسليم المهمة، ويمكن أن يكون فارغًا
   final DateTime? dueDate;
-
-  // حالة المهمة: مكتملة أو غير مكتملة
   bool done;
 }
 
-// كلاس يمثل اختبارًا واحدًا
+// كلاس يمثل اختباراً
 class StudyExam {
-  // إنشاء اختبار مع تحديد المادة والتاريخ
-  StudyExam({required this.subject, required this.date});
+  StudyExam({
+    this.id,
+    required this.subject,
+    required this.date,
+  });
 
-  // اسم المادة التي سيكون فيها الاختبار
+  final int? id;
   final String subject;
-
-  // تاريخ الاختبار
   final DateTime date;
 }
 
-// كلاس يمثل حصة أو عنصرًا في الجدول الدراسي
+// كلاس يمثل حصة دراسية
+
 class ScheduleItem {
-  // إنشاء عنصر جدول مع تحديد اليوم والوقت والمادة والمكان
-  ScheduleItem({required this.day, required this.time, required this.subject, required this.location});
+  ScheduleItem({
+    this.id,
+    required this.day,
+    required this.time,
+    required this.subject,
+    required this.location,
+  });
 
-  // اليوم الذي ستُعقد فيه الحصة
+  final int? id;
   final String day;
-
-  // وقت الحصة
   final String time;
-
-  // اسم المادة
   final String subject;
-
-  // مكان الحصة
   final String location;
 }
 
-// كلاس لإدارة بيانات التطبيق المشتركة وإبلاغ الشاشات عند حدوث تغيير
+// إدارة بيانات التطبيق المشتركة
 class StudyPlannerState extends ChangeNotifier {
-  // مُنشئ خاص لمنع إنشاء نسخ متعددة من هذا الكلاس من الخارج
   StudyPlannerState._();
 
-  // إنشاء نسخة واحدة مشتركة تستخدمها جميع الشاشات
   static final StudyPlannerState instance = StudyPlannerState._();
 
-  // قائمة المهام الافتراضية التي تظهر عند تشغيل التطبيق
-  final List<StudyTask> tasks = [
-    // مهمة قراءة الفصل الثالث في مادة الرياضيات
-    StudyTask(title: 'Read Chapter 3', subject: 'Mathematics', priority: 'Medium'),
-
-    // مهمة إنهاء الواجب في دراسات الإعلام
-    StudyTask(title: 'Finish Assignment', subject: 'Media Studies', priority: 'High'),
-
-    // مهمة مراجعة المحاضرات في هندسة البرمجيات، وهي مكتملة افتراضيًا
-    StudyTask(title: 'Review Lectures', subject: 'Software Engineering', priority: 'Low', done: true),
-  ];
-
-  // قائمة الاختبارات الافتراضية
-  final List<StudyExam> exams = [
-    // اختبار الجبر الخطي
-    StudyExam(subject: 'Linear Algebra', date: DateTime(2026, 10, 29)),
-
-    // اختبار هندسة البرمجيات
-    StudyExam(subject: 'Software Engineering', date: DateTime(2026, 11, 2)),
-
-    // اختبار دراسات الإعلام
-    StudyExam(subject: 'Media Studies', date: DateTime(2026, 11, 6)),
-  ];
-
-  // قائمة الحصص الافتراضية في الجدول الدراسي
-  final List<ScheduleItem> schedule = [
-    // حصة الرياضيات يوم الاثنين الساعة التاسعة صباحًا
-    ScheduleItem(day: 'Mon', time: '09:00', subject: 'Mathematics', location: 'Room 204'),
-
-    // حصة دراسات الإعلام يوم الاثنين الساعة الحادية عشرة
-    ScheduleItem(day: 'Mon', time: '11:00', subject: 'Media Studies', location: 'Lecture Hall'),
-
-    // حصة هندسة البرمجيات يوم الاثنين الساعة الثانية ظهرًا
-    ScheduleItem(day: 'Mon', time: '14:00', subject: 'Software Engineering', location: 'Lab 2'),
-
-    // وقت الدراسة الذاتية يوم الاثنين الساعة الرابعة عصرًا
-    ScheduleItem(day: 'Mon', time: '16:00', subject: 'Self-study', location: 'Library'),
-  ];
-
-  // حساب تجريبي للتشغيل. البيانات لا تُحفظ بعد إغلاق التطبيق.
-  // تخزين الحسابات بحيث يكون البريد الإلكتروني هو المفتاح وكلمة المرور هي القيمة
-  final Map<String, String> _accounts = {'student@example.com': 'study123'};
-
-  // اسم المستخدم الحالي، ويكون Student افتراضيًا
+  // اسم المستخدم
   String currentName = 'Student';
 
-  // حساب عدد المهام المكتملة
+  // حالة تحميل المهام
+  bool isLoadingTasks = false;
+  String? tasksError;
+
+  // حالة تحميل الاختبارات
+  bool isLoadingExams = false;
+  String? examsError;
+
+  // استرجاع اسم المستخدم المحفوظ
+  Future<void> loadSavedUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedName = prefs.getString('user_name');
+
+    if (savedName != null && savedName.trim().isNotEmpty) {
+      currentName = savedName;
+      notifyListeners();
+    }
+  }
+
+  // تغيير اسم المستخدم وحفظه
+  Future<void> setCurrentName(String name) async {
+    final cleanName = name.trim();
+
+    if (cleanName.isEmpty) return;
+
+    currentName = cleanName;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_name', cleanName);
+
+    notifyListeners();
+  }
+
+  // ================= TASKS =================
+
+  // Mock Data القديمة للمهام - محفوظة للعرض والتوثيق
+  final List<StudyTask> mockTasks = [
+    StudyTask(
+      title: 'Read Chapter 3',
+      subject: 'Mathematics',
+      priority: 'Medium',
+    ),
+    StudyTask(
+      title: 'Finish Assignment',
+      subject: 'Media Studies',
+      priority: 'High',
+    ),
+    StudyTask(
+      title: 'Review Lectures',
+      subject: 'Software Engineering',
+      priority: 'Low',
+      done: true,
+    ),
+  ];
+
+  // قائمة المهام الفعلية القادمة من قاعدة البيانات
+  final List<StudyTask> tasks = [];
+
+  // تحميل المهام من قاعدة البيانات
+  Future<void> loadTasks() async {
+    isLoadingTasks = true;
+    tasksError = null;
+    notifyListeners();
+
+    try {
+      final serverTasks = await ApiService.getTasks();
+
+      final loadedTasks = serverTasks.map((task) {
+        final rawDate = task['due_date'];
+        final rawDone = task['done'];
+
+        return StudyTask(
+          id: int.parse(task['id'].toString()),
+          title: task['title'].toString(),
+          subject: task['subject'].toString(),
+          priority: task['priority'].toString(),
+          dueDate:
+              rawDate == null ? null : DateTime.tryParse(rawDate.toString()),
+          done: rawDone == true ||
+              rawDone.toString() == '1' ||
+              rawDone.toString().toLowerCase() == 'true',
+        );
+      }).toList();
+
+      tasks
+        ..clear()
+        ..addAll(loadedTasks);
+    } catch (error) {
+      tasksError = error.toString();
+    } finally {
+      isLoadingTasks = false;
+      notifyListeners();
+    }
+  }
+
+  // إضافة مهمة إلى قاعدة البيانات
+  Future<void> addTask(StudyTask task) async {
+    await ApiService.addTask(
+      title: task.title,
+      subject: task.subject,
+      priority: task.priority,
+      dueDate: _formatDate(task.dueDate),
+    );
+
+    await loadTasks();
+
+    if (tasksError != null) {
+      throw Exception(tasksError);
+    }
+  }
+
+  // تحديث حالة المهمة في قاعدة البيانات
+  Future<void> toggleTask(StudyTask task, bool done) async {
+    if (task.id == null) {
+      throw Exception('Task ID is missing. Please reload tasks.');
+    }
+
+    await ApiService.updateTask(
+      id: task.id!,
+      title: task.title,
+      subject: task.subject,
+      priority: task.priority,
+      done: done,
+      dueDate: _formatDate(task.dueDate),
+    );
+
+    task.done = done;
+    notifyListeners();
+  }
+
+  // ================= EXAMS =================
+
+  // Mock Data القديمة للاختبارات - محفوظة للعرض والتوثيق
+  final List<StudyExam> mockExams = [
+    StudyExam(
+      subject: 'Linear Algebra',
+      date: DateTime(2026, 10, 29),
+    ),
+    StudyExam(
+      subject: 'Software Engineering',
+      date: DateTime(2026, 11, 2),
+    ),
+    StudyExam(
+      subject: 'Media Studies',
+      date: DateTime(2026, 11, 6),
+    ),
+  ];
+
+  // قائمة الاختبارات الفعلية من قاعدة البيانات
+  final List<StudyExam> exams = [];
+
+  // تحميل الاختبارات من قاعدة البيانات
+  Future<void> loadExams() async {
+    isLoadingExams = true;
+    examsError = null;
+    notifyListeners();
+
+    try {
+      final serverExams = await ApiService.getExams();
+
+      final loadedExams = serverExams.map((exam) {
+        return StudyExam(
+          id: int.parse(exam['id'].toString()),
+          subject: exam['subject'].toString(),
+          date: DateTime.parse(exam['exam_date'].toString()),
+        );
+      }).toList();
+
+      exams
+        ..clear()
+        ..addAll(loadedExams);
+
+      exams.sort((a, b) => a.date.compareTo(b.date));
+    } catch (error) {
+      examsError = error.toString();
+    } finally {
+      isLoadingExams = false;
+      notifyListeners();
+    }
+  }
+
+  // إضافة اختبار إلى قاعدة البيانات
+  Future<void> addExam(StudyExam exam) async {
+    await ApiService.addExam(
+      subject: exam.subject,
+      date: exam.date,
+    );
+
+    await loadExams();
+
+    if (examsError != null) {
+      throw Exception(examsError);
+    }
+  }
+
+  // حذف اختبار من قاعدة البيانات
+  Future<void> deleteExam(StudyExam exam) async {
+    if (exam.id == null) {
+      throw Exception('Exam ID is missing. Please reload exams.');
+    }
+
+    await ApiService.deleteExam(exam.id!);
+    await loadExams();
+
+    if (examsError != null) {
+      throw Exception(examsError);
+    }
+  }
+
+  // ================= SCHEDULE =================
+
+  // المواعيد الدراسية المحفوظة في قاعدة البيانات
+  final List<ScheduleItem> schedule = [];
+
+  bool isLoadingSchedule = false;
+  String? scheduleError;
+
+  // تحميل المواعيد من قاعدة البيانات
+  Future<void> loadSchedule() async {
+    isLoadingSchedule = true;
+    scheduleError = null;
+    notifyListeners();
+
+    try {
+      final items = await ApiService.getSchedule();
+
+      schedule
+        ..clear()
+        ..addAll(items.map((item) {
+          return ScheduleItem(
+            id: int.parse(item['id'].toString()),
+            day: item['day'].toString(),
+            time: item['time'].toString(),
+            subject: item['subject'].toString(),
+            location: item['location'].toString(),
+          );
+        }));
+    } catch (e) {
+      scheduleError = e.toString();
+    } finally {
+      isLoadingSchedule = false;
+      notifyListeners();
+    }
+  }
+
+  // إضافة موعد جديد
+  Future<void> addScheduleItem(ScheduleItem item) async {
+    await ApiService.addSchedule(
+      day: item.day,
+      time: item.time,
+      subject: item.subject,
+      location: item.location,
+    );
+
+    await loadSchedule();
+  }
+
+  // حذف موعد
+  Future<void> deleteScheduleItem(ScheduleItem item) async {
+    if (item.id == null) {
+      throw Exception('Invalid schedule item ID.');
+    }
+
+    await ApiService.deleteSchedule(item.id!);
+    await loadSchedule();
+  }
+
+  // الحسابات التجريبية القديمة
+  final Map<String, String> _accounts = {
+    'student@example.com': 'study123',
+  };
+
+  // عدد المهام المكتملة
   int get completedTasks => tasks.where((task) => task.done).length;
 
-  // حساب نسبة إنجاز المهام، وإرجاع صفر إذا لم توجد مهام
+  // نسبة إنجاز المهام
   double get progress => tasks.isEmpty ? 0 : completedTasks / tasks.length;
 
-  // دالة إنشاء حساب جديد
+  // إنشاء حساب تجريبي قديم
   bool createAccount(String name, String email, String password) {
-    // إزالة المسافات الزائدة من البريد وتحويله إلى أحرف صغيرة
     final key = email.trim().toLowerCase();
 
-    // رفض إنشاء الحساب إذا كان البريد الإلكتروني مسجلًا مسبقًا
     if (_accounts.containsKey(key)) return false;
 
-    // حفظ البريد الإلكتروني وكلمة المرور في الذاكرة
     _accounts[key] = password;
-
-    // تعيين اسم المستخدم الحالي بعد إزالة المسافات الزائدة
     currentName = name.trim();
 
-    // إبلاغ الشاشات بأن بيانات التطبيق تغيرت
     notifyListeners();
-
-    // إرجاع true للدلالة على نجاح إنشاء الحساب
     return true;
   }
 
-  // دالة التحقق من بيانات تسجيل الدخول
+  // تسجيل دخول تجريبي قديم
   bool login(String email, String password) {
-    // إزالة المسافات الزائدة من البريد وتحويله إلى أحرف صغيرة
     final key = email.trim().toLowerCase();
 
-    // التحقق من أن كلمة المرور تطابق كلمة المرور المحفوظة
     if (_accounts[key] != password) return false;
 
-    // استخدام اسم Student للحساب التجريبي، مع إبقاء الاسم الحالي للحسابات الأخرى
     currentName = key == 'student@example.com' ? 'Student' : currentName;
 
-    // إبلاغ الشاشات بأن بيانات التطبيق تغيرت
     notifyListeners();
-
-    // إرجاع true للدلالة على نجاح تسجيل الدخول
     return true;
   }
-
-  // إضافة مهمة جديدة إلى قائمة المهام وإبلاغ الشاشات بالتغيير
-  void addTask(StudyTask task) { tasks.add(task); notifyListeners(); }
-
-  // تغيير حالة المهمة إلى مكتملة أو غير مكتملة ثم تحديث الشاشات
-  void toggleTask(StudyTask task, bool done) { task.done = done; notifyListeners(); }
-
-  // إضافة اختبار جديد وترتيب الاختبارات حسب التاريخ ثم تحديث الشاشات
-  void addExam(StudyExam exam) { exams.add(exam); exams.sort((a,b) => a.date.compareTo(b.date)); notifyListeners(); }
-
-  // إضافة حصة جديدة إلى الجدول الدراسي وإبلاغ الشاشات بالتغيير
-  void addScheduleItem(ScheduleItem item) { schedule.add(item); notifyListeners(); }
 }
