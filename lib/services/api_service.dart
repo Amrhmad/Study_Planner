@@ -70,6 +70,42 @@ class ApiService {
     }
   }
 
+  // ================= PASSWORD RECOVERY =================
+
+  // Send password reset code to email
+  static Future<void> forgotPassword({
+    required String email,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/auth/forgot-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email.trim().toLowerCase(),
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
+  // Verify reset code and save the new password
+  static Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/auth/reset-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email.trim().toLowerCase(),
+        'code': code.trim(),
+        'newPassword': newPassword,
+      }),
+    );
+
+    _handleResponse(response);
+  }
+
   // ================= PROFILE =================
 
   static Future<void> _saveProfileUser(

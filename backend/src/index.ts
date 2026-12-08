@@ -1,14 +1,13 @@
 
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+import 'dotenv/config';
 
 import authRoutes from './routes/auth.routes.js';
 import taskRoutes from './routes/tasks.routes.js';
 import examRoutes from './routes/exams.routes.js';
 import scheduleRoutes from './routes/schedule.routes.js';
 
-dotenv.config();
 
 const app = express();
 

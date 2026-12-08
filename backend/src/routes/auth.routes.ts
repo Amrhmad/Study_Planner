@@ -2,6 +2,7 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomInt, createHash, timingSafeEqual } from 'crypto';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import db from '../config/database.js';
 import authMiddleware from '../middleware/auth.middleware.js';
@@ -14,6 +15,12 @@ interface User extends RowDataPacket {
   email: string;
   password_hash: string;
   profile_image: string | null;
+}
+
+interface ResetRecord extends RowDataPacket {
+  id: number;
+  user_id: number;
+  code_hash: string;
 }
 
 interface RegisterBody {
@@ -32,6 +39,16 @@ interface ProfileBody {
   profileImage?: string | null;
 }
 
+interface ForgotPasswordBody {
+  email: string;
+}
+
+interface ResetPasswordBody {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
 function createToken(userId: number): string {
   const secret = process.env.JWT_SECRET;
 
@@ -42,7 +59,12 @@ function createToken(userId: number): string {
   return jwt.sign({ userId }, secret, { expiresIn: '7d' });
 }
 
-// REGISTER
+function hashCode(code: string): string {
+  return createHash('sha256').update(code).digest('hex');
+}
+
+// ================= REGISTER =================
+
 router.post(
   '/register',
   async (
@@ -103,7 +125,8 @@ router.post(
   }
 );
 
-// LOGIN
+// ================= LOGIN =================
+
 router.post(
   '/login',
   async (
@@ -166,11 +189,243 @@ router.post(
   }
 );
 
-// GET CURRENT USER PROFILE
+// ================= FORGOT PASSWORD =================
+
+router.post(
+  '/forgot-password',
+  async (
+    req: Request<{}, {}, ForgotPasswordBody>,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const email = req.body.email?.trim().toLowerCase();
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({
+          message: 'Please enter a valid email address.'
+        });
+        return;
+      }
+
+      const [users] = await db.execute<User[]>(
+        'SELECT id, name, email FROM users WHERE email = ?',
+        [email]
+      );
+
+      const user = users[0];
+
+      // Do not reveal whether an email is registered.
+      if (!user) {
+        res.status(200).json({
+          message: 'If this email is registered, a reset code will be sent.'
+        });
+        return;
+      }
+
+      const code = randomInt(100000, 1000000).toString();
+      const codeHash = hashCode(code);
+
+      // Remove previous reset codes.
+      await db.execute(
+        'DELETE FROM password_resets WHERE user_id = ?',
+        [user.id]
+      );
+
+      // Save hashed code. It expires after 10 minutes.
+      await db.execute<ResultSetHeader>(
+        `INSERT INTO password_resets
+         (user_id, code_hash, expires_at)
+         VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))`,
+        [user.id, codeHash]
+      );
+
+      const apiKey = process.env.BREVO_API_KEY;
+
+      if (!apiKey) {
+        throw new Error('BREVO_API_KEY is not configured.');
+      }
+
+      const brevoResponse = await fetch(
+        'https://api.brevo.com/v3/smtp/email',
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'api-key': apiKey,
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify({
+            sender: {
+              name: process.env.BREVO_SENDER_NAME || 'Study Planner',
+              email: process.env.BREVO_SENDER_EMAIL ||
+                'mazensalama1980@gmail.com'
+            },
+            to: [
+              {
+                email: user.email,
+                name: user.name
+              }
+            ],
+            subject: 'Study Planner - Password Reset Code',
+            htmlContent: `
+              <div style="font-family: Arial, sans-serif; padding: 20px;">
+                <h2>Password Reset</h2>
+                <p>Hello ${user.name},</p>
+                <p>Use the following code to reset your password:</p>
+                <h1 style="letter-spacing: 8px; color: #6C63FF;">
+                  ${code}
+                </h1>
+                <p>This code expires in 10 minutes.</p>
+                <p>If you did not request this, please ignore this email.</p>
+                <p>Study Planner Team</p>
+              </div>
+            `
+          })
+        }
+      );
+
+      if (!brevoResponse.ok) {
+        const errorDetails = await brevoResponse.text();
+        console.error('Brevo error:', errorDetails);
+
+        await db.execute(
+          'DELETE FROM password_resets WHERE user_id = ?',
+          [user.id]
+        );
+
+        res.status(502).json({
+          message: 'Could not send the reset email. Please try again.'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        message: 'If this email is registered, a reset code will be sent.'
+      });
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      res.status(500).json({
+        message: 'Could not process password recovery.'
+      });
+    }
+  }
+);
+
+// ================= RESET PASSWORD =================
+
+router.post(
+  '/reset-password',
+  async (
+    req: Request<{}, {}, ResetPasswordBody>,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const email = req.body.email?.trim().toLowerCase();
+      const code = req.body.code?.trim();
+      const newPassword = req.body.newPassword;
+
+      if (!email || !code || !newPassword) {
+        res.status(400).json({
+          message: 'Email, code and new password are required.'
+        });
+        return;
+      }
+
+      if (!/^\d{6}$/.test(code)) {
+        res.status(400).json({
+          message: 'The reset code must contain 6 digits.'
+        });
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        res.status(400).json({
+          message: 'Password must be at least 6 characters.'
+        });
+        return;
+      }
+
+      const [users] = await db.execute<User[]>(
+        'SELECT id FROM users WHERE email = ?',
+        [email]
+      );
+
+      const user = users[0];
+
+      if (!user) {
+        res.status(400).json({
+          message: 'Invalid or expired reset code.'
+        });
+        return;
+      }
+
+      const [records] = await db.execute<ResetRecord[]>(
+        `SELECT id, user_id, code_hash
+         FROM password_resets
+         WHERE user_id = ?
+         AND expires_at > NOW()
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1`,
+        [user.id]
+      );
+
+      const resetRecord = records[0];
+
+      if (!resetRecord) {
+        res.status(400).json({
+          message: 'Invalid or expired reset code.'
+        });
+        return;
+      }
+
+      const submittedHash = Buffer.from(hashCode(code), 'hex');
+      const storedHash = Buffer.from(resetRecord.code_hash, 'hex');
+
+      const isCodeValid =
+        submittedHash.length === storedHash.length &&
+        timingSafeEqual(submittedHash, storedHash);
+
+      if (!isCodeValid) {
+        res.status(400).json({
+          message: 'Invalid or expired reset code.'
+        });
+        return;
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      await db.execute<ResultSetHeader>(
+        'UPDATE users SET password_hash = ? WHERE id = ?',
+        [passwordHash, user.id]
+      );
+
+      // Code can only be used once.
+      await db.execute(
+        'DELETE FROM password_resets WHERE user_id = ?',
+        [user.id]
+      );
+
+      res.status(200).json({
+        message: 'Password has been reset successfully.'
+      });
+    } catch (error) {
+      console.error('Reset password error:', error);
+      res.status(500).json({
+        message: 'Could not reset password.'
+      });
+    }
+  }
+);
+
+// ================= GET CURRENT USER PROFILE =================
+
 router.get(
   '/me',
   authMiddleware,
-  async (req: Request, res: Response): Promise<void> => {
+  async (
+    req: Request,
+    res: Response
+  ): Promise<void> => {
     try {
       const [rows] = await db.execute<User[]>(
         `SELECT id, name, email, password_hash, profile_image
@@ -202,7 +457,8 @@ router.get(
   }
 );
 
-// UPDATE CURRENT USER PROFILE
+// ================= UPDATE CURRENT USER PROFILE =================
+
 router.patch(
   '/profile',
   authMiddleware,

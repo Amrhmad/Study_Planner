@@ -32,7 +32,8 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // LOGIN USING BACKEND API
+  // ================= LOGIN =================
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -88,6 +89,294 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     }
   }
+
+  // ================= FORGOT PASSWORD =================
+
+  Future<void> _showForgotPasswordDialog() async {
+    final emailController = TextEditingController(
+      text: _emailController.text.trim(),
+    );
+    final codeController = TextEditingController();
+    final passwordController = TextEditingController();
+    final confirmController = TextEditingController();
+
+    bool codeSent = false;
+    bool loading = false;
+    bool hideNewPassword = true;
+    bool hideConfirmPassword = true;
+
+    try {
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Reset Password'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        codeSent
+                            ? 'Enter the code sent to your email and choose a new password.'
+                            : 'Enter your email address to receive a reset code.',
+                      ),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: emailController,
+                        enabled: !codeSent && !loading,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email Address',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                      ),
+                      if (codeSent) ...[
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: codeController,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          decoration: const InputDecoration(
+                            labelText: '6-Digit Verification Code',
+                            prefixIcon: Icon(Icons.verified_user_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: passwordController,
+                          obscureText: hideNewPassword,
+                          decoration: InputDecoration(
+                            labelText: 'New Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                hideNewPassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () {
+                                setDialogState(() {
+                                  hideNewPassword = !hideNewPassword;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: confirmController,
+                          obscureText: hideConfirmPassword,
+                          decoration: InputDecoration(
+                            labelText: 'Confirm New Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                hideConfirmPassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () {
+                                setDialogState(() {
+                                  hideConfirmPassword = !hideConfirmPassword;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed:
+                        loading ? null : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  if (!codeSent)
+                    ElevatedButton(
+                      onPressed: loading
+                          ? null
+                          : () async {
+                              final email = emailController.text.trim();
+
+                              if (!RegExp(
+                                r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                              ).hasMatch(email)) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Enter a valid email address.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setDialogState(() {
+                                loading = true;
+                              });
+
+                              try {
+                                await ApiService.forgotPassword(
+                                  email: email,
+                                );
+
+                                if (!mounted) return;
+
+                                setDialogState(() {
+                                  codeSent = true;
+                                  loading = false;
+                                });
+
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'If the email is registered, a reset code has been sent.',
+                                    ),
+                                  ),
+                                );
+                              } catch (error) {
+                                setDialogState(() {
+                                  loading = false;
+                                });
+
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      error.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            },
+                      child: loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Send Code'),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: loading
+                          ? null
+                          : () async {
+                              final code = codeController.text.trim();
+                              final password = passwordController.text;
+                              final confirm = confirmController.text;
+
+                              if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Enter the 6-digit verification code.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              if (password.length < 6) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Password must be at least 6 characters.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              if (password != confirm) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Passwords do not match.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setDialogState(() {
+                                loading = true;
+                              });
+
+                              try {
+                                await ApiService.resetPassword(
+                                  email: emailController.text.trim(),
+                                  code: code,
+                                  newPassword: password,
+                                );
+
+                                if (!dialogContext.mounted) return;
+
+                                Navigator.pop(dialogContext);
+
+                                if (!mounted) return;
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Password reset successfully! You can now log in.',
+                                    ),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                              } catch (error) {
+                                setDialogState(() {
+                                  loading = false;
+                                });
+
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      error.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            },
+                      child: loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Reset Password'),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      emailController.dispose();
+      codeController.dispose();
+      passwordController.dispose();
+      confirmController.dispose();
+    }
+  }
+
+  // ================= BUILD =================
 
   @override
   Widget build(BuildContext context) {
@@ -183,15 +472,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Password recovery will be available soon.',
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: _isLoading ? null : _showForgotPasswordDialog,
                       child: const Text('Forgot Password?'),
                     ),
                   ),
