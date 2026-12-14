@@ -1,27 +1,62 @@
-# Study Planner
+# 📚 Study Planner
 
-A Flutter-based study planner application with a Node.js, Express, TypeScript backend and a MySQL database hosted on Aiven.
+A full-stack Flutter-based academic planning application with a Node.js, Express, TypeScript backend and a MySQL database hosted on Aiven.
 
-## Project Overview
+Study Planner helps students organize their academic activities, manage study tasks and exams, maintain their profiles, and improve their productivity through AI-powered study assistance and personalized study planning.
 
-Study Planner helps students organize their academic activities, manage study tasks and exams, maintain their profiles, and plan their studies through a weekly study schedule.
+---
+
+## 🎯 Project Overview
+
+Study Planner provides students with a centralized platform to manage their academic responsibilities and organize their daily study activities.
 
 The application was initially developed using mock data for demonstration and UI development. It was later integrated with a real backend API and a persistent MySQL database.
 
-## Technologies Used
+The latest version includes an AI Assistant and an automated seven-day Smart Study Plan, making it more than a traditional task management application.
 
-- **Frontend:** Flutter and Dart
-- **Backend:** Node.js, Express.js, TypeScript
-- **Database:** MySQL (Aiven)
-- **API Communication:** HTTP and REST API
-- **Authentication:** JSON Web Tokens (JWT)
-- **Password Security:** bcrypt
-- **Password Recovery:** Brevo transactional email service
-- **Local Storage:** SharedPreferences
+## 🛠️ Technologies Used
 
-## Features
+### Frontend
+- Flutter
+- Dart
+- Material Design
 
-### User Authentication
+### Backend
+- Node.js
+- Express.js
+- TypeScript
+- REST API
+
+### Database
+- MySQL
+- Aiven Cloud Database
+- mysql2
+
+### Authentication and Security
+- JSON Web Tokens (JWT)
+- bcryptjs
+- Protected API routes
+- Environment variables
+
+### AI Integration
+- Google Gemini API
+- AI-powered conversational assistant
+- Personalized study plan generation
+
+### Email and Local Storage
+- Brevo transactional email service
+- SharedPreferences
+- HTTP package
+
+### Version Control
+- Git
+- GitHub
+
+---
+
+## ✨ Features
+
+### 1. User Authentication
 
 - User registration.
 - Secure login using email and password.
@@ -32,38 +67,68 @@ The application was initially developed using mock data for demonstration and UI
 - Reset code expiration after 10 minutes.
 - Secure password updating.
 
-### User Profile
+### 2. User Profile
 
 - Fetching user profile information.
 - Updating user information.
 - Uploading and updating profile images.
 
-### Task Management
+### 3. Task Management
 
 - Fetching tasks from the database.
 - Adding new tasks.
 - Updating task completion status.
 - Deleting tasks through the API.
 - Persistent task storage.
+- Task progress tracking.
 
-### Exam Management
+### 4. Exam Management
 
 - Fetching exams from the database.
 - Adding new exams.
 - Deleting exams through the API.
+- Organizing upcoming exams.
 - Persistent exam storage.
 
-### Study Schedule Management
+### 5. Study Schedule Management
 
 - Fetching study schedule items from the database.
-- Adding classes with a day, time, subject, and location.
+- Adding study sessions with a day, time, subject, and location.
 - Deleting schedule items through the API.
 - Displaying schedule items organized by day.
 - Persistent schedule storage.
 
 Tasks, exams, and schedule items are associated with the authenticated user.
 
-## Mock Data to Database Integration
+### 6. AI Assistant
+
+- AI-powered academic assistant using Google Gemini.
+- Interactive conversations with the assistant.
+- Support for Arabic and English responses.
+- Assistance with study-related questions.
+- Conversational interface with message history.
+
+### 7. Smart Study Plan
+
+- Automatically generates a personalized seven-day study plan.
+- Allows students to select their available daily study time.
+- Generates organized daily study sessions.
+- Provides suggested subjects and activities.
+- Includes explanations and study tips.
+- Supports Arabic and English.
+- Allows students to save generated study sessions to their personal schedule.
+
+### 8. Modern User Interface
+
+- Premium dark-themed interface.
+- Consistent visual design across application screens.
+- Customized navigation bar.
+- Organized cards and interactive components.
+- Responsive Flutter Web layout.
+
+---
+
+## 🔄 Mock Data to Database Integration
 
 ### Initial Version – Mock Data
 
@@ -80,96 +145,14 @@ The original mock task and exam examples are retained in the source code for dem
 
 The application was updated to communicate with a Node.js backend and a MySQL database.
 
-Task, exam, and study schedule management now use the backend API instead of relying on the original mock data.
+Task, exam, and study schedule management use the backend API instead of relying on the original mock data.
 
-## Data Storage
+Authentication and profile operations are also connected to the backend.
+
+---
+
+## 🗄️ Data Storage
 
 | Feature | Storage |
 |---|---|
 | User accounts and authentication | Backend API and MySQL |
-| User profile | Backend API and MySQL |
-| Study tasks | MySQL (Aiven) |
-| Exams | MySQL (Aiven) |
-| Study schedule | MySQL (Aiven) |
-| Password reset codes | MySQL |
-| Original mock tasks and exams | Retained in source code |
-
-## Project Structure
-
-- `lib/` – Flutter application source code.
-- `lib/screens/` – Application screens.
-- `lib/services/api_service.dart` – API communication.
-- `lib/app_state.dart` – Shared application state and mock data.
-- `lib/widgets/` – Reusable UI components.
-- `backend/` – Node.js and Express backend.
-- `backend/src/routes/` – Authentication, tasks, exams, and schedule API routes.
-- `backend/src/config/` – Database configuration.
-- `backend/src/middleware/` – Authentication middleware.
-
-## How to Run the Project
-
-### 1. Backend Setup
-
-Open a terminal in the backend directory:
-
-```bash
-cd backend
-npm install
-```
-
-Create a `.env` file inside the `backend/` directory and configure the following environment variables:
-
-```env
-DB_HOST=your_aiven_host
-DB_PORT=your_aiven_port
-DB_USER=your_database_user
-DB_PASSWORD=your_database_password
-DB_NAME=defaultdb
-
-JWT_SECRET=your_secure_jwt_secret
-
-BREVO_API_KEY=your_brevo_api_key
-BREVO_SENDER_EMAIL=your_verified_sender_email
-BREVO_SENDER_NAME=Study Planner
-```
-
-Place your Aiven CA certificate at the location expected by the database configuration.
-
-Start the backend:
-
-```bash
-npx tsx src/index.ts
-```
-
-The backend runs at:
-
-```text
-http://localhost:3000
-```
-
-### 2. Flutter Setup
-
-Open another terminal in the project root:
-
-```bash
-flutter pub get
-flutter run -d chrome
-```
-
-Make sure the backend is running before using features that require the API.
-
-## Security Notes
-
-- Database credentials and API keys must be stored in environment variables.
-- Passwords are hashed before being stored in the database.
-- Password reset codes are stored as hashes and expire after 10 minutes.
-- The `.env` file and database CA certificate must not be committed to GitHub.
-- Never publish private credentials or API keys.
-
-## Development Notes
-
-This project demonstrates the transition from a Flutter application using mock data to a full-stack application integrated with a backend API and a persistent MySQL database.
-
-It combines user authentication, profile management, task management, exam management, weekly study scheduling, and email-based password recovery in one application.
-
-The project was developed for academic demonstration and learning purposes.
