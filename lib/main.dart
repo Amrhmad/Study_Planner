@@ -11,12 +11,13 @@ import 'screens/schedule_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/ai_assistant_screen.dart';
+import 'screens/study_plan_screen.dart';
 
 // نقطة بداية التطبيق
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // استرجاع اسم المستخدم المحفوظ
   await StudyPlannerState.instance.loadSavedUser();
 
   runApp(const StudyPlannerApp());
@@ -61,15 +62,11 @@ class StudyPlannerApp extends StatelessWidget {
           fillColor: Colors.white,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: AppColors.border,
-            ),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: AppColors.border,
-            ),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -90,6 +87,12 @@ class StudyPlannerApp extends StatelessWidget {
         LoginScreen.routeName: (_) => const LoginScreen(),
         SignupScreen.routeName: (_) => const SignupScreen(),
         ProfileScreen.routeName: (_) => const ProfileScreen(),
+
+        // شاشة المساعد الذكي
+        '/ai': (_) => const AiAssistantScreen(),
+
+        // شاشة الخطة الدراسية التلقائية
+        StudyPlanScreen.routeName: (_) => const StudyPlanScreen(),
       },
     );
   }

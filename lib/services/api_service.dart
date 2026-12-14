@@ -72,7 +72,6 @@ class ApiService {
 
   // ================= PASSWORD RECOVERY =================
 
-  // Send password reset code to email
   static Future<void> forgotPassword({
     required String email,
   }) async {
@@ -87,7 +86,6 @@ class ApiService {
     _handleResponse(response);
   }
 
-  // Verify reset code and save the new password
   static Future<void> resetPassword({
     required String email,
     required String code,
@@ -245,7 +243,6 @@ class ApiService {
 
   // ================= EXAMS =================
 
-  // جلب الاختبارات
   static Future<List<Map<String, dynamic>>> getExams() async {
     final response = await http.get(
       Uri.parse('$baseUrl/exams'),
@@ -258,7 +255,6 @@ class ApiService {
     return exams.map((exam) => Map<String, dynamic>.from(exam)).toList();
   }
 
-  // إضافة اختبار
   static Future<void> addExam({
     required String subject,
     required DateTime date,
@@ -279,7 +275,6 @@ class ApiService {
     _handleResponse(response);
   }
 
-  // حذف اختبار
   static Future<void> deleteExam(int id) async {
     final response = await http.delete(
       Uri.parse('$baseUrl/exams/$id'),
@@ -291,7 +286,6 @@ class ApiService {
 
   // ================= SCHEDULE =================
 
-  // جلب المواعيد الدراسية
   static Future<List<Map<String, dynamic>>> getSchedule() async {
     final response = await http.get(
       Uri.parse('$baseUrl/schedule'),
@@ -304,7 +298,6 @@ class ApiService {
     return items.map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
-  // إضافة موعد دراسي
   static Future<void> addSchedule({
     required String day,
     required String time,
@@ -325,7 +318,6 @@ class ApiService {
     _handleResponse(response);
   }
 
-  // حذف موعد دراسي
   static Future<void> deleteSchedule(int id) async {
     final response = await http.delete(
       Uri.parse('$baseUrl/schedule/$id'),
@@ -333,6 +325,108 @@ class ApiService {
     );
 
     _handleResponse(response);
+  }
+
+  // ================= AI ASSISTANT =================
+
+  static Future<String> sendAiMessage({
+    required String message,
+    required List<Map<String, String>> history,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/ai/chat'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'message': message,
+        'history': history,
+      }),
+    );
+
+    final data = _handleResponse(response);
+
+    return data['reply']?.toString() ?? 'I could not generate a response.';
+  }
+
+  // ================= AUTOMATIC STUDY PLAN =================
+
+  static Future<Map<String, dynamic>> generateStudyPlan({
+    int availableMinutes = 180,
+    String language = 'ar',
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/study-plan/generate'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'availableMinutes': availableMinutes,
+        'language': language,
+      }),
+    );
+
+    final data = _handleResponse(response);
+
+    return Map<String, dynamic>.from(data['plan']);
+  }
+
+  // ================= SAVE STUDY PLAN TO SCHEDULE =================
+
+  static Future<int> saveStudyPlanToSchedule(
+    Map<String, dynamic> plan,
+  ) async {
+    final days = plan['days'];
+
+    if (days is! List) {
+      throw Exception('Invalid study plan.');
+    }
+
+    const dayNames = {
+      DateTime.monday: 'Mon',
+      DateTime.tuesday: 'Tue',
+      DateTime.wednesday: 'Wed',
+      DateTime.thursday: 'Thu',
+      DateTime.friday: 'Fri',
+      DateTime.saturday: 'Sat',
+      DateTime.sunday: 'Sun',
+    };
+
+    int savedCount = 0;
+
+    for (final day in days) {
+      if (day is! Map) continue;
+
+      final dateValue = day['date']?.toString();
+
+      if (dateValue == null) continue;
+
+      final date = DateTime.tryParse(dateValue);
+
+      if (date == null) continue;
+
+      final sessions = day['sessions'];
+
+      if (sessions is! List) continue;
+
+      for (final session in sessions) {
+        if (session is! Map) continue;
+
+        final subject = session['subject']?.toString() ?? '';
+        final time = session['startTime']?.toString() ?? '';
+
+        if (subject.trim().isEmpty || time.trim().isEmpty) {
+          continue;
+        }
+
+        await addSchedule(
+          day: dayNames[date.weekday]!,
+          time: time,
+          subject: subject,
+          location: 'AI Study Plan',
+        );
+
+        savedCount++;
+      }
+    }
+
+    return savedCount;
   }
 
   // ================= HELPERS =================
