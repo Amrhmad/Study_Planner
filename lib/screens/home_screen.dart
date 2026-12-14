@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../main.dart';
 import '../app_state.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'profile_screen.dart';

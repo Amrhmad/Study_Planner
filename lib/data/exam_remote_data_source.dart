@@ -1,28 +1,28 @@
-
 import '../models/exam_model.dart';
 import '../services/api_service.dart';
 
 class ExamRemoteDataSource {
-  final ApiService apiService;
-
-  ExamRemoteDataSource({required this.apiService});
+  ExamRemoteDataSource({required ApiService apiService});
 
   // Get all exams
   Future<List<ExamModel>> getExams() async {
-    final response = await apiService.get('exams');
+    final response = await ApiService.getExams();
 
-    return (response as List)
-        .map((exam) => ExamModel.fromJson(exam))
-        .toList();
+    return response.map((exam) => ExamModel.fromJson(exam)).toList();
   }
 
   // Add a new exam
   Future<ExamModel> addExam(ExamModel exam) async {
-    final response = await apiService.post(
-      'exams',
-      exam.toJson(),
+    await ApiService.addExam(
+      subject: exam.subject,
+      date: exam.examDate,
     );
 
-    return ExamModel.fromJson(response);
+    return exam;
+  }
+
+  // Delete an exam
+  Future<void> deleteExam(int id) async {
+    await ApiService.deleteExam(id);
   }
 }

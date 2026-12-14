@@ -1,4 +1,3 @@
-
 import '../services/api_service.dart';
 
 class AuthRemoteDataSource {
@@ -12,16 +11,13 @@ class AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
-    final response = await apiService.post(
-      'auth/register',
-      {
-        'name': name,
-        'email': email,
-        'password': password,
-      },
+    final response = await ApiService.register(
+      name: name,
+      email: email,
+      password: password,
     );
 
-    return Map<String, dynamic>.from(response);
+    return response;
   }
 
   // Login an existing user
@@ -29,14 +25,11 @@ class AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
-    final response = await apiService.post(
-      'auth/login',
-      {
-        'email': email,
-        'password': password,
-      },
+    final response = await ApiService.login(
+      email: email,
+      password: password,
     );
 
-    return Map<String, dynamic>.from(response);
+    return response;
   }
 }
